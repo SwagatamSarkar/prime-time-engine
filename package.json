@@ -1,0 +1,23 @@
+{
+  "name": "@prime-time/engine",
+  "version": "0.8.0",
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Prime Time engine: sport-agnostic parts of Prime Time Cricket (seeded RNG, quality tiers, weather, scenery, stadium, crowd, replay, audio, modes).",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "peerDependencies": {
+    "three": "^0.187.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SwagatamSarkar/prime-time-engine.git"
+  },
+  "devDependencies": {
+    "three": "^0.187.0"
+  }
+}
