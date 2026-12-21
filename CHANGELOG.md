@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.9.0: figure-size helper (camera standard, phase 1)
+- New `camera/figuresize.js`: `figureHeightPx(shot, { heightM, cap, subject, shapes })` gives how tall a player appears for a camera shot (`pos`, `target` or `look`, `hfov` or `vfov`) at 1080p in 16:9 (1080 px high) and in portrait (1080x1920, so 1920 px high), built on `lens.js` `projectedHeightPx`. It returns `{ wide, portrait, distM, cap, over }`; `cap` is optional and `over` names the shapes taller than it. Also `vfovFromHfov`, `SHAPES` and `CRICKET_BROADCAST_PX` (110 to 130).
+- Additive only; nothing existing changed. Games adopt it by bumping their pin.
+- Tests: `test/figuresize.test.js`.
+- **Not verified:** the helper's numbers against a rendered frame (they are maths, checked only against `projectedHeightPx`); cricket's 110 to 130 px figure is taken from the plan, not measured here. Distance is camera to subject in a straight line, so a tilted camera or a player off-centre is slightly different from what a render shows.
+
 ## 0.8.0: the engine in its own repo
 - The engine moved out of the monorepo into this repo, so each game can live in its own repo and pin a tagged release. Cricket v9.7.0 display changes were ported in: `render/fxclock.js` (Reduced motion turns hit-stop, slow motion, shake and punch off), `render/fxrender.js`, `render/glguard.js` (`createRenderer`), `render/post.js` (split-tone grade, depth of field), `scenery/backdrop.js`, `cities.js`, `skylife.js`, `stadium/grounddress.js` and `stadium/stadium.js` (rim flags, light beams).
 - **Not verified:** how the ported looks render (compare a night stadium with the standalone cricket build by eye).

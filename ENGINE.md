@@ -38,6 +38,7 @@ The pattern for anything sport-flavoured: the engine holds the generic code, or 
 | `audio/` | `audio.js` | The synth and crowd bed (`SoundFX`); a game extends it with its own hits. |
 | `camera/` | `replay.js`, `replayrig.js` | Frame ring, bracket/blend, `createReplayTiming`, the replay camera rig. |
 | | `lens.js` | `fovForAspect`, `lensFov`, `projectedHeightPx`, `screenY`, phone zoom. |
+| | `figuresize.js` | `figureHeightPx` (how tall a player appears for a shot, 16:9 and portrait, with a cap), `vfovFromHfov`. |
 | `menu/` | `worldmap`, `venuecard`, `mapzoom` | World map data and drawing, the venue card, the map zoom (`drawMapFrame`, `playMapZoom`). |
 | `modes/` | `competition.js` | `shuffled`, `drawPots` (seeded pot draw), `roundRobin`. |
 | | `series.js` | `createSeries({ key, lengths, sides, cleanMatch })`: best-of-N counting, end rule, score line, saving. |
