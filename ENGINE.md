@@ -1,12 +1,13 @@
 # Prime Time engine
 
-The sport-agnostic parts of Prime Time Cricket, extracted into `packages/engine` (`@prime-time/engine`) so a second game can use them. This is a fork: the original `prime-time-cricket` repo is untouched. **Gameplay is unchanged**: every cricket test passes (742), plus 23 engine tests, 2 template tests, 27 golf tests and 19 baseball tests.
+The sport-agnostic parts of Prime Time Cricket, extracted into `packages/engine` (`@prime-time/engine`) so a second game can use them. This is a fork: the original `prime-time-cricket` repo is untouched. **Gameplay is unchanged**: every cricket test passes (742), plus 23 engine tests, 2 template tests, 27 golf tests and 19 baseball tests (at the extraction; as of v0.9.0 the engine has 29 tests, tennis 38, baseball 20 and golf 28).
 
 ## Layout
 
 ```
 src/        the engine modules (this repo is the package root; import paths are the paths under src/)
 test/       engine tests, including the boundary test
+docs/       the finer-output plan (with its status) and the figure rig audit
 ```
 
 The games live in separate repos and depend on a tagged release of this one: `prime-time-tennis`, `prime-time-baseball` and `prime-time-golf`. Cricket (`prime-time-cricket`) is the flagship, keeps its own copy of this code and is not built from here. Up to v0.8.0 everything lived in one monorepo; the game sections below describe how each game used the engine.
