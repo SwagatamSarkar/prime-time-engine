@@ -18,3 +18,6 @@ See [ENGINE.md](ENGINE.md) for what is in the engine. The work plan is `docs/Pri
 3. In a game: `npm install github:SwagatamSarkar/prime-time-engine#vX.Y.Z`, run its tests, push.
 
 Never push a game that depends on a `file:` path: CI cannot build it.
+
+## npm 12 note
+npm 12 blocks git dependencies by default. Games commit an `.npmrc` with `allow-git=root` (allows only the engine, which the game lists itself).
