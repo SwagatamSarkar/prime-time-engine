@@ -3,7 +3,7 @@
 The sport-agnostic parts of Prime Time Cricket, as a versioned package (`@prime-time/engine`). Games depend on a tagged release:
 
 ```json
-"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.9.0"
+"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.10.0"
 ```
 
 and import by path under `src/`, for example `import { rand } from '@prime-time/engine/core/rng.js'`.
