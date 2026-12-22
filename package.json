@@ -1,6 +1,6 @@
 {
   "name": "@prime-time/engine",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "license": "UNLICENSED",
   "type": "module",
   "description": "Prime Time engine: sport-agnostic parts of Prime Time Cricket (seeded RNG, quality tiers, weather, scenery, stadium, crowd, replay, audio, modes).",

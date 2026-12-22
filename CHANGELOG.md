@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.10.0: shared figure rig
+- New `figure/rig.js` (`createFigure(scene, options)`, `setCharacterDetail`, `setSecondaryMotion`) and `figure/color.js`, copied from cricket's `players/humanoid.js`. Left out: batting pads, helmet, keeper gloves, `?toon` and `?flatlight`. Limbs and shoes now sit in one `body` group, and there is a `dispose()`.
+- Cricket is unchanged and keeps its own copy.
+- Tests: `test/figure.test.js`.
+- **Not verified:** no side-by-side pixel comparison with cricket's figures; there is no low-node tier yet (needed before soccer).
+
 ## 0.9.0: figure-size helper (camera standard, phase 1)
 - New `camera/figuresize.js`: `figureHeightPx(shot, { heightM, cap, subject, shapes })` gives how tall a player appears for a camera shot (`pos`, `target` or `look`, `hfov` or `vfov`) at 1080p in 16:9 (1080 px high) and in portrait (1080x1920, so 1920 px high), built on `lens.js` `projectedHeightPx`. It returns `{ wide, portrait, distM, cap, over }`; `cap` is optional and `over` names the shapes taller than it. Also `vfovFromHfov`, `SHAPES` and `CRICKET_BROADCAST_PX` (110 to 130).
 - Additive only; nothing existing changed. Games adopt it by bumping their pin.

@@ -94,3 +94,6 @@ npm run dev:tennis          tennis in dev mode (build: npm run build:tennis)
 
 - Verified: all tests pass, `npm run build` succeeds for the cricket game and the template, the boundary test fails when an engine file imports a game and passes after removing it. For the second extraction (v0.2.0), before/after differential checks against the untouched original gave identical output for: the stadium scene graph and big-screen drawing on all 80 grounds, the event log, states, input, pad, touch and bug-report text, replay timing, the fx clock, camera maths, the crowd, venues and profiles, tournaments (many seeds, cup and league), series, save codes and share links. The one visible difference: the order of validation messages for a broken venue entry; the same messages appear.
 - **Not run in the build session** (no browser could be installed there): `tools/smoke.cjs`, `tools/determinism.cjs` and `tools/fingerprints.cjs`. Run `npm run build && npx vite preview --port 5199` in `games/cricket`, then those three, before trusting replays across the move. The CI workflow already does the first two.
+
+## Figures
+`figure/rig.js`: the articulated player (two-bone IK arms and legs, face, hair, kit). The game gives `update()` a pose (hips, torso angles, hand and foot targets in the figure's own frame: +z forward, +x the figure's left) and attaches its own props.
