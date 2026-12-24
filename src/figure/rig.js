@@ -378,14 +378,19 @@ export function createFigure(scene, {
   // v8.6 smoothing: limbs are lathes with a shaped profile (t = 0 at the start joint, 1 at the end joint; the mesh's +y runs
   // start to end, and placeLimb scales y by the segment length), 16 sides, smooth normals.
   // v0.14: `cut` (a profile segment, 0..8) splits the limb's faces into two material groups, so a short sleeve or a pair of shorts can end in a clean ring
+  const SIDES = 16, SIDES_LO = 10; // v0.14: limb sides (was 12), so the seams at shoulder, elbow and knee are smooth; v0.15: a lite figure (setLod 1 or 2) uses SIDES_LO, which pays for the finer art
+  const detailSwap = []; // v0.15: { m, hi, lo, mkLo }: setLod swaps a mesh between its fine geometry and a coarse one (built on first use)
   const limb = (r, mat, shape, cut = null) => {
-    const pts = [new THREE.Vector2(0, -0.5)];
-    const N = 8;
-    for (let i = 0; i <= N; i++) { const t = i / N; pts.push(new THREE.Vector2(r * (typeof shape === 'function' ? shape(t) : shape), t - 0.5)); }
-    pts.push(new THREE.Vector2(0, 0.5));
-    const geo = new THREE.LatheGeometry(pts, SIDES);
-    if (cut !== null) { const per = SIDES * 6, n = (cut + 1) * per; geo.clearGroups(); geo.addGroup(0, n, 0); geo.addGroup(n, geo.index.count - n, 1); }
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; body.add(m); return m;
+    const mk = (sides) => {
+      const pts = [new THREE.Vector2(0, -0.5)];
+      const N = 8;
+      for (let i = 0; i <= N; i++) { const t = i / N; pts.push(new THREE.Vector2(r * (typeof shape === 'function' ? shape(t) : shape), t - 0.5)); }
+      pts.push(new THREE.Vector2(0, 0.5));
+      const geo = new THREE.LatheGeometry(pts, sides);
+      if (cut !== null) { const per = sides * 6, n = (cut + 1) * per; geo.clearGroups(); geo.addGroup(0, n, 0); geo.addGroup(n, geo.index.count - n, 1); }
+      return geo;
+    };
+    const m = new THREE.Mesh(mk(SIDES), mat); m.castShadow = true; body.add(m); detailSwap.push({ m, hi: m.geometry, lo: null, mkLo: () => mk(SIDES_LO) }); return m;
   };
   const PROFILE = {
     upperArm: (t) => 1 - 0.28 * t + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.2)),   // deltoid, a little biceps, slim above the elbow
@@ -393,9 +398,8 @@ export function createFigure(scene, {
     thigh: (t) => 1 - 0.3 * t + 0.06 * Math.sin(Math.PI * t),                         // wide at the hip, narrowing to the knee
     shin: (t) => 0.82 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.9)) * (1 - 0.35 * t) - 0.3 * t * t, // calf, then the ankle
   };
-  const SIDES = 16; // v0.14: limb sides (was 12); joint and hand balls are rounder too, so the seams at shoulder, elbow and knee are smooth
   const SLEEVE_CUT = 4; // profile segment 4 ends at 0.5 of the limb: short sleeves reach mid upper arm, shorts mid thigh
-  const ball = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); return m; };
+  const ball = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); detailSwap.push({ m, hi: m.geometry, lo: null, mkLo: () => new THREE.SphereGeometry(r, 10, 7) }); return m; };
   const handR_ = 0.078;
   const parts = {
     upperArmR: limb(0.075, matShirt, PROFILE.upperArm, SLEEVE_CUT), foreArmR: limb(0.062, matSkin, PROFILE.foreArm), handR: ball(handR_, matGlove),
@@ -404,10 +408,10 @@ export function createFigure(scene, {
     thighL: limb(0.108, matPants, PROFILE.thigh, SLEEVE_CUT), shinL: limb(0.084, matPants, PROFILE.shin),
   };
   // elbow and knee balls hide the gap where two tapered segments meet
-  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); return m; };
+  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); detailSwap.push({ m, hi: m.geometry, lo: null, mkLo: () => new THREE.SphereGeometry(r, 10, 7) }); return m; };
   const jointBalls = {
-    elbowR: joint(0.057, matSkin), elbowL: joint(0.057, matSkin), // v0.14: no wider than the limb ends they join, so they do not show as lumps
-    kneeR: joint(0.077, matPants), kneeL: joint(0.077, matPants),
+    elbowR: joint(0.0635, matSkin), elbowL: joint(0.0635, matSkin), // v0.15: covers the forearm's top disc (0.0608), which poked out of the upper arm as a jagged ring; // v0.14: no wider than the limb ends they join, so they do not show as lumps
+    kneeR: joint(0.081, matPants), kneeL: joint(0.081, matPants), // v0.15: a hair wider than the thigh end (0.0756), so the shorts hem and knee do not z-fight into a jagged ring
   };
   // v8.6 slice 4: a sleeve trim band at the end of each upper arm, and (a trouser side stripe on thigh and shin
   const cuffs = [];
@@ -465,6 +469,36 @@ export function createFigure(scene, {
 
   const joints = { armL: { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() }, armR: { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() }, legL: { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() }, legR: { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() } };
 
+  // v0.15 hands: setKit({ hands: 'fist' }) swaps each mitt (a ball) for a palm with four curled fingers and a thumb, one merged mesh, turned to the forearm.
+  // The hand-local frame: +y along the forearm toward the fingertips, +z the way the figure faces, +x toward the thumb side (flipped by scale for a mirrored figure).
+  let handsFist = false;
+  const fistGeo = () => merged([
+    at(sph(0.054, 12, 8), 0, 0.02, 0, 1, 1.05, 0.78),
+    ...[0, 1, 2, 3].flatMap((i) => { const x = -0.035 + i * 0.023, k = i === 1 || i === 2 ? 1.1 : 0.95; return [
+      at(new THREE.CapsuleGeometry(0.0155, 0.04 * k, 2, 6), x, 0.06 + 0.0276 * k, 0.012 + 0.0169 * k, 1, 1, 1, 0.55),
+      at(new THREE.CapsuleGeometry(0.0145, 0.032 * k, 2, 6), x, 0.115 + 0.002 * k, 0.046 + 0.0275 * k, 1, 1, 1, 1.5)]; }),
+    at(new THREE.CapsuleGeometry(0.017, 0.04, 2, 6), 0.05, 0.021, 0.044, 1, 1, 1, 0.9, 0.25),
+  ]);
+  let fistHi = null;
+  function setHands(kind) {
+    handsFist = kind === 'fist';
+    if (handsFist && !fistHi) fistHi = fistGeo();
+    for (const side of ['R', 'L']) {
+      const e = detailSwap.find((d) => d.m === parts['hand' + side]);
+      e.ball = e.ball || e.hi; e.hi = handsFist ? fistHi : e.ball; e.lo = e.lo || e.mkLo();
+      e.m.geometry = lodNow >= 1 ? e.lo : e.hi;
+      if (!handsFist) { e.m.quaternion.identity(); e.m.scale.set(1, 1, 1); }
+    }
+  }
+  const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hm = new THREE.Matrix4();
+  function orientHand(side, E, H) {
+    _hy.subVectors(H, E).normalize();
+    _hz.set(0, 0, 1).transformDirection(root.matrixWorld); _hz.addScaledVector(_hy, -_hz.dot(_hy)).normalize();
+    _hx.crossVectors(_hy, _hz);
+    parts['hand' + side].quaternion.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz));
+    parts['hand' + side].scale.set((side === 'R' ? 1 : -1) * (mirrorNow < 0 ? -1 : 1), 1, 1);
+  }
+
   function solveArm(side, target) {
     const S = tmp.S.copy(shoulderLocal[side]);
     torso.localToWorld(S);
@@ -477,6 +511,7 @@ export function createFigure(scene, {
     placeLimb(parts['upperArm' + side], S, tmp.E);
     placeLimb(parts['foreArm' + side], tmp.E, tmp.H);
     parts['hand' + side].position.copy(tmp.H);
+    if (handsFist && lodNow === 0) orientHand(side, tmp.E, tmp.H);
     jointBalls['elbow' + side].position.copy(tmp.E);
   }
 
@@ -623,7 +658,8 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands } = {}) {
+    if (hands !== undefined) setHands(hands);
     if (legwear !== undefined) setLegwear(legwear);
     if (sleeves !== undefined) setSleeves(sleeves);
     if (shirtTrim !== undefined) { for (const m of hoopBits) m.visible = shirtTrim !== 'plain'; hemY = shirtTrim === 'plain' ? 0.11 : 0.14; hemLong = shirtTrim === 'plain' ? 1.4 : 1; hem.scale.set(1.1, hemLong, shirtTrim === 'plain' ? 0.84 : 0.74); }
@@ -682,6 +718,7 @@ export function createFigure(scene, {
     lodNow = lv;
     for (const e of lodAll) { const hide = e.lvl <= lv; if (hide && e.o.parent) e.parent.remove(e.o); else if (!hide && !e.o.parent) e.parent.add(e.o); }
     for (const m of lodShadow) m.castShadow = lv < 2;
+    for (const e of detailSwap) { if (lv >= 1 && !e.lo) e.lo = e.mkLo(); e.m.geometry = lv >= 1 ? e.lo : e.hi; } // v0.15: fewer sides on a lite figure
   }
 
   let shown = true;
@@ -693,6 +730,7 @@ export function createFigure(scene, {
   /** Take the figure out of the scene and free what it owns (the shared contact-shadow material stays). */
   function dispose() {
     rigDetail.delete(setDetail); setLod(0); // put every part back so it is freed with the rest
+    for (const e of detailSwap) { e.lo?.dispose(); e.ball?.dispose(); e.hi?.dispose(); }
     scene.remove(root, body);
     for (const g of [root, body]) g.traverse((o) => {
       o.geometry?.dispose();
