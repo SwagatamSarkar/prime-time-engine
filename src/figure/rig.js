@@ -113,6 +113,7 @@ export function createFigure(scene, {
   const matEye = new THREE.MeshBasicMaterial({ color: 0x15100d });
   const matGlove = new THREE.MeshLambertMaterial({ color: skin });
   const cast = (m) => { m.castShadow = true; return m; };
+  const lodFine = []; // v0.13: parts a lite figure (setLod 1) leaves out: trim, hoops, plackets, cuffs, wristbands, back, sponsor, pattern, ears, nose, catchlights, turban
 
   const L = { upperArm: 0.38, foreArm: 0.36, thigh: 0.46, shin: 0.46 };
 
@@ -153,17 +154,17 @@ export function createFigure(scene, {
   // collar and two hoops of trim colour, plus the shirt back
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 6, 14), matTrim);
   collar.position.y = 0.66; collar.rotation.x = Math.PI / 2; collar.scale.set(1.1, 1, 0.9);
-  torso.add(collar);
+  torso.add(collar); lodFine.push(collar);
   for (const y of [0.3, 0.37]) {
     const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.16 + (y - 0.11) / 0.5 * 0.06 + 0.004, 0.01, 4, 28), matTrim);
     hoop.position.y = y; hoop.rotation.x = Math.PI / 2; hoop.scale.set(1.1, 0.73, 1);
-    shell.add(hoop);
+    shell.add(hoop); lodFine.push(hoop);
   }
   // v8.6 slice 4: a V-neck placket in the trim colour on the chest front
   for (const sx of [-1, 1]) {
     const vb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.11, 0.012), matTrim);
     vb.position.set(sx * 0.034, 0.585, 0.157); vb.rotation.z = -sx * 0.5;
-    shell.add(vb);
+    shell.add(vb); lodFine.push(vb);
   }
   const backCanvas = document.createElement('canvas');
   backCanvas.width = 128; backCanvas.height = 128;
@@ -174,7 +175,7 @@ export function createFigure(scene, {
   back.position.set(0, 0.44, -0.152);
   back.rotation.y = Math.PI;
   back.visible = number != null;
-  torso.add(back);
+  torso.add(back); lodFine.push(back);
   let backColor = '#ffffff';
   if (number != null) { drawBack(backCanvas, number, name, backColor); backTex.needsUpdate = true; }
 
@@ -183,7 +184,7 @@ export function createFigure(scene, {
   const patTex = new THREE.CanvasTexture(patCanvas); patTex.colorSpace = THREE.SRGBColorSpace; patTex.wrapS = THREE.RepeatWrapping;
   const patMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2155, 0.1655, 0.5, 24, 1, true), new THREE.MeshLambertMaterial({ map: patTex, transparent: true, depthWrite: false }));
   patMesh.position.y = 0.36; patMesh.scale.set(1.1, 1, 0.72); patMesh.visible = false;
-  shell.add(patMesh);
+  shell.add(patMesh); lodFine.push(patMesh);
   let patName = 'plain', patColor = '#ffffff';
   const drawPattern = () => {
     const g = patCanvas.getContext('2d');
@@ -206,7 +207,7 @@ export function createFigure(scene, {
     spGeo.computeVertexNormals(); }
   const sponsor = new THREE.Mesh(spGeo, new THREE.MeshBasicMaterial({ map: spTex, transparent: true, depthWrite: false }));
   sponsor.position.y = 0.46; sponsor.visible = false;
-  shell.add(sponsor);
+  shell.add(sponsor); lodFine.push(sponsor);
   let sponsorText = '', sponsorColor = '#ffffff';
   const drawSponsor = () => {
     const g = spCanvas.getContext('2d');
@@ -249,7 +250,7 @@ export function createFigure(scene, {
   part(merged([at(sph(0.024, 10, 8), -0.048, 0.0, 0.109, 1, 0.9, 0.5), at(sph(0.024, 10, 8), 0.048, 0.0, 0.109, 1, 0.9, 0.5)]), matWhite, eyes);
   part(merged([at(sph(0.0127, 8, 6), -0.048, -0.001, 0.12, 1, 1, 0.35), at(sph(0.0127, 8, 6), 0.048, -0.001, 0.12, 1, 1, 0.35)]), matEye, eyes);
   // v0.11 catchlights: a tiny white dot on each pupil so the eyes look alive close up (flat discs, same trick as the pupils)
-  part(merged([at(sph(0.0055, 6, 4), -0.0425, 0.006, 0.1245, 1, 1, 0.3), at(sph(0.0055, 6, 4), 0.0535, 0.006, 0.1245, 1, 1, 0.3)]), matWhite, eyes);
+  lodFine.push(part(merged([at(sph(0.0055, 6, 4), -0.0425, 0.006, 0.1245, 1, 1, 0.3), at(sph(0.0055, 6, 4), 0.0535, 0.006, 0.1245, 1, 1, 0.3)]), matWhite, eyes));
   // v8.6 expressions: each brow is its own mesh so they can tilt and lift (inner end up = worried or sad, inner end down = angry or focused)
   const brows = new THREE.Group(); head.add(brows);
   const browGeo = new THREE.CapsuleGeometry(0.0085, 0.05, 2, 6).rotateZ(Math.PI / 2).scale(1, 1, 0.8); // v0.11: a rounded stroke, not a slab
@@ -269,9 +270,9 @@ export function createFigure(scene, {
   };
   const mouth = part(mouthGeo.neutral, matMouth);
   let mouthBase = 'neutral';
-  part(merged([at(sph(0.025, 6, 5), -0.124, -0.005, -0.005, 0.5, 1, 0.8), at(sph(0.025, 6, 5), 0.124, -0.005, -0.005, 0.5, 1, 0.8)]), matSkin);
+  lodFine.push(part(merged([at(sph(0.025, 6, 5), -0.124, -0.005, -0.005, 0.5, 1, 0.8), at(sph(0.025, 6, 5), 0.124, -0.005, -0.005, 0.5, 1, 0.8)]), matSkin));
   const nose = part(merged([at(sph(0.02, 8, 6), 0, 0.004, 0, 0.9, 1.25, 1.05), at(sph(0.014, 6, 5), 0, -0.012, 0.008, 1.5, 0.8, 0.9)]), matSkin); // v0.11: a bridge and a rounder tip
-  nose.position.set(0, -0.016, 0.12);
+  nose.position.set(0, -0.016, 0.12); lodFine.push(nose);
   const nape = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 8, Math.PI * 0.85, Math.PI * 1.3, Math.PI * 0.32, Math.PI * 0.3), matHair); // v0.11: the back half only (it used to ring the whole head and hid the forehead)
   nape.position.set(0, 0.0, -0.012);
   nape.rotation.x = 0.35;
@@ -327,7 +328,7 @@ export function createFigure(scene, {
     const halfDisc = new THREE.CylinderGeometry(0.115, 0.115, 0.01, 12, 1, false, 0, Math.PI).rotateY(-Math.PI / 2);
     part(merged([at(halfDisc, 0, 0.066, 0.098, 1, 1, 0.9, 0.1), at(new THREE.TorusGeometry(0.134, 0.006, 4, 16), 0, 0.088, 0, 1, 1, 1, Math.PI / 2)]), matTrim, capGroup); // v8.6: band and peak move up with the cap
     // v8.6 turban (team colour): a wrapped dome with crossing bands and a front knot; shown instead of the cap by setKit({ headwear: 'turban' })
-    turbanGroup = new THREE.Group(); turbanGroup.visible = false; head.add(turbanGroup);
+    turbanGroup = new THREE.Group(); turbanGroup.visible = false; head.add(turbanGroup); lodFine.push(turbanGroup);
     const tdome = cast(new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), matShirt));
     tdome.scale.set(1.06, 1.12, 1.1); tdome.position.y = 0.04;
     turbanGroup.add(tdome);
@@ -405,12 +406,12 @@ export function createFigure(scene, {
   for (const ua of [parts.upperArmR, parts.upperArmL]) {
     const cuffTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.059, 0.1, 14), matTrim);
     cuffTrim.position.y = 0.4;
-    ua.add(cuffTrim);
+    ua.add(cuffTrim); lodFine.push(cuffTrim);
   }
   const stripes = {};
   for (const k of ['thighR', 'shinR', 'thighL', 'shinL']) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 1, 0.034), matTrim);
-    body.add(m); stripes[k] = m;
+    body.add(m); stripes[k] = m; lodFine.push(m);
   }
   const bootGeo = () => mergeGeometries([
     new THREE.BoxGeometry(0.125, 0.085, 0.2).translate(0, 0, -0.03).toNonIndexed(),
@@ -427,7 +428,7 @@ export function createFigure(scene, {
   // v8.29: a sweatband above the wrist, in the trim colour
   const wrists = [parts.foreArmR, parts.foreArmL].map((fa) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.054, 0.2, 12), matTrim);
-    m.position.y = 0.3; m.visible = false; fa.add(m); return m;
+    m.position.y = 0.3; m.visible = false; fa.add(m); lodFine.push(m); return m;
   });
   /** long sleeves put the shirt on the forearms and elbows */
   function setSleeves(long) {
@@ -653,6 +654,24 @@ export function createFigure(scene, {
     blob.position.y = 0.03; blob.renderOrder = 1; blob.userData.contact = true;
     root.add(blob);
   }
+  // v0.13 level of detail, per figure (setCharacterDetail is the global quality tier; this is how many nodes a figure is).
+  //  0 full (the default). 1 lite: no trim, hoops, plackets, cuffs, wristbands, shirt back, sponsor, pattern, collar, ears, nose, catchlights or
+  //  turban (23 nodes fewer: 74 to 51). 2 minimal: also no face (eyes, brows, mouth, stubble), no elbow or knee balls, and the figure casts no shadow
+  //  (12 more: 39). Parts are taken out of the scene graph, so they cost nothing to update or draw; a level 0 call puts them back.
+  const lodMore = [eyes, brows, mouth, stubble, ...Object.values(jointBalls)];
+  const lodAll = [...lodFine.map((o) => ({ o, lvl: 1, parent: o.parent })), ...lodMore.map((o) => ({ o, lvl: 2, parent: o.parent }))];
+  const lodShadow = [];
+  root.traverse((o) => { if (o.isMesh && o.castShadow) lodShadow.push(o); });
+  body.traverse((o) => { if (o.isMesh && o.castShadow) lodShadow.push(o); });
+  let lodNow = 0;
+  function setLod(level) {
+    const lv = Math.max(0, Math.min(2, Math.round(Number(level) || 0)));
+    if (lv === lodNow) return;
+    lodNow = lv;
+    for (const e of lodAll) { const hide = e.lvl <= lv; if (hide && e.o.parent) e.parent.remove(e.o); else if (!hide && !e.o.parent) e.parent.add(e.o); }
+    for (const m of lodShadow) m.castShadow = lv < 2;
+  }
+
   let shown = true;
   function setVisible(on) {
     if (on === shown) return;
@@ -661,7 +680,7 @@ export function createFigure(scene, {
 
   /** Take the figure out of the scene and free what it owns (the shared contact-shadow material stays). */
   function dispose() {
-    rigDetail.delete(setDetail);
+    rigDetail.delete(setDetail); setLod(0); // put every part back so it is freed with the rest
     scene.remove(root, body);
     for (const g of [root, body]) g.traverse((o) => {
       o.geometry?.dispose();
@@ -669,5 +688,5 @@ export function createFigure(scene, {
     });
   }
 
-  return { dispose, body, root, hips, torso, head, update, setKit, setMirror, get mirrored() { return mirrorNow < 0; }, setFace, get face() { return faceNow; }, setVisible, lengths: L, joints };
+  return { dispose, body, root, hips, torso, head, update, setKit, setMirror, get mirrored() { return mirrorNow < 0; }, setFace, get face() { return faceNow; }, setVisible, setLod, get lod() { return lodNow; }, lengths: L, joints };
 }

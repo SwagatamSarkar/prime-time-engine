@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.13.0: a level of detail per figure
+- `figure/rig.js`: `figure.setLod(level)` and `figure.lod`. 0 is the full figure (the default, unchanged). 1 (lite) takes the trim out of the scene graph: shirt hoops, V-neck plackets, collar, sleeve cuffs, wristbands, trouser stripes, shirt back, sponsor, pattern, ears, nose, catchlights and the turban. 2 (minimal) also drops the face (eyes, brows, mouth, stubble) and the elbow and knee balls, and the figure stops casting a shadow. Rig nodes per figure: 74, 51, 39 (meshes 63, 41, 31). Parts are removed from the scene graph (not just hidden), so they cost no matrix update and no draw call; `setLod(0)` puts them back, `dispose()` frees them either way.
+- This is separate from `setCharacterDetail` (the global quality tier, which still only skips the fine face): a game picks a level per figure, for example lite for every player on a phone and minimal for officials and ball kids. No existing caller changes; cricket is untouched.
+- Tests: `test/figure.test.js` (node counts fall by level, level 0 restores every part, a lite or minimal figure still poses and its hand still reaches, bad levels clamp, dispose after a level change empties the scene).
+- **Not verified:** how a lite or minimal figure looks at game distance in any game (tennis checks it on frames next); frame rate on any GPU; a lite figure with a turban, a sponsor or a pattern (those parts are dropped, so a game that needs them keeps level 0).
+
 ## 0.12.1: hair on a bare head
 - `setKit({ headwear: 'none' })` now also shows the top hair cap (it was always hidden under headgear, so a bare-headed figure looked bald on top). Capped and hatted figures are unchanged.
 - **Not verified:** every hair style and colour on a bare head at game distance.
