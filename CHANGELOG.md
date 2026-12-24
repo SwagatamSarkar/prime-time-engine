@@ -1,5 +1,9 @@
 # Changelog (engine)
 
+## 0.12.1: hair on a bare head
+- `setKit({ headwear: 'none' })` now also shows the top hair cap (it was always hidden under headgear, so a bare-headed figure looked bald on top). Capped and hatted figures are unchanged.
+- **Not verified:** every hair style and colour on a bare head at game distance.
+
 ## 0.12.0: legwear and a bare head on the figure rig
 - `figure/rig.js` `setKit`: `legwear: 'long' | 'shorts' | 'bare'` (trousers on thigh and shin, trousers on the thigh only, or skin all the way up for a skirt or dress; the trouser stripe shows only with 'long') and `headwear: 'none'` (no cap, no turban). Defaults are unchanged, so golf and every existing caller look the same. Added for tennis slice 2.1.
 - Tests: `test/figure.test.js` (legwear counts the trouser-coloured limb meshes; headwear counts the visible head groups).

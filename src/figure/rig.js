@@ -342,7 +342,7 @@ export function createFigure(scene, {
     const ca = new THREE.Color(a), cb = new THREE.Color(b);
     return ca.lerp(cb, t);
   };
-  let skinNow = skin, hairNow = hair;
+  let skinNow = skin, hairNow = hair, bareHead = false;
   function applyFace() {
     matStubble.color.set(stubbleColor(skinNow, hairNow, stubble.userData.level || 1));
     matHairCap.color.copy(hairStyle === 'shaved' ? mix3(skinNow, hairNow, 0.45) : new THREE.Color(hairNow));
@@ -354,7 +354,7 @@ export function createFigure(scene, {
     if (eyeGap !== undefined) eyes.scale.x = eyeGap;
     if (noseSize !== undefined) nose.scale.setScalar(noseSize);
     if (mo !== undefined && mouthGeo[mo]) { mouthBase = mo; if (faceNow === 'neutral') mouth.geometry = mouthGeo[mo]; }
-    hairCap.visible = false; // always under headgear; styles are drawn by hairExtra
+    hairCap.visible = bareHead; // under headgear it is hidden (the styles are drawn by hairExtra); v0.12.1: a bare head shows it
     applyFace();
   }
   // v7.1 quality: Low skips the fine face detail (whites of the eyes, stubble, hair shapes, mouth)
@@ -624,7 +624,7 @@ export function createFigure(scene, {
     if (pattern !== undefined || tr !== undefined) { if (pattern !== undefined) patName = pattern; if (tr !== undefined) patColor = typeof tr === 'number' ? '#' + tr.toString(16).padStart(6, '0') : tr; drawPattern(); }
     if (bd !== undefined) beardMesh.visible = !!bd;
     if (beardStyle !== undefined) { beardMesh.visible = beardStyle === 'full'; goateeMesh.visible = beardStyle === 'goatee'; mousMesh.visible = beardStyle === 'moustache'; }
-    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; } // v0.12: 'none' is a bare head
+    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; bareHead = headwear === 'none'; } // v0.12: 'none' is a bare head
     setLook({ hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth });
     if (numColor !== undefined) backColor = numColor;
     if (sp !== undefined || numColor !== undefined) {
