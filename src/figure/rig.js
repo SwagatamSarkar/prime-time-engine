@@ -145,26 +145,28 @@ export function createFigure(scene, {
   yoke.position.y = 0.61; yoke.scale.set(1.1, 0.4, 0.72);
   shell.add(yoke);
   const hem = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.19, 0.15, 18), matShirt));
-  hem.position.y = 0.14; hem.scale.set(1.1, 1, 0.74);
+  let hemY = 0.14, hemLong = 1; // v0.14: shirtTrim 'plain' also lengthens the hem (an untucked sports shirt), so no pelvis shows under it
+  hem.position.y = hemY; hem.scale.set(1.1, hemLong, 0.74);
   shell.add(hem);
   const shoulderBalls = [-1, 1].map((sx) => {
-    const m = cast(new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 10), matShirt));
+    const m = cast(new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), matShirt));
     m.position.set(sx * 0.24, 0.585, 0); shell.add(m); return m;
   });
   // collar and two hoops of trim colour, plus the shirt back
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 6, 14), matTrim);
   collar.position.y = 0.66; collar.rotation.x = Math.PI / 2; collar.scale.set(1.1, 1, 0.9);
   torso.add(collar); lodFine.push(collar);
+  const hoopBits = []; // v0.14: setKit({ shirtTrim: 'plain' }) hides the hoops and the V-neck placket
   for (const y of [0.3, 0.37]) {
     const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.16 + (y - 0.11) / 0.5 * 0.06 + 0.004, 0.01, 4, 28), matTrim);
     hoop.position.y = y; hoop.rotation.x = Math.PI / 2; hoop.scale.set(1.1, 0.73, 1);
-    shell.add(hoop); lodFine.push(hoop);
+    shell.add(hoop); lodFine.push(hoop); hoopBits.push(hoop);
   }
   // v8.6 slice 4: a V-neck placket in the trim colour on the chest front
   for (const sx of [-1, 1]) {
     const vb = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.11, 0.012), matTrim);
     vb.position.set(sx * 0.034, 0.585, 0.157); vb.rotation.z = -sx * 0.5;
-    shell.add(vb); lodFine.push(vb);
+    shell.add(vb); lodFine.push(vb); hoopBits.push(vb);
   }
   const backCanvas = document.createElement('canvas');
   backCanvas.width = 128; backCanvas.height = 128;
@@ -247,8 +249,8 @@ export function createFigure(scene, {
   // v8.6 faces: bolder brows and a wider mouth so a head still reads at 15 to 20 m.
   // v8.22: eyes back to about their size before v8.6, and the pupils are flat discs lying on the white. Round pupils stood
   // 1.4 cm proud of it, so from a little to one side they slid across the eye and the player seemed to look away.
-  part(merged([at(sph(0.024, 10, 8), -0.048, 0.0, 0.109, 1, 0.9, 0.5), at(sph(0.024, 10, 8), 0.048, 0.0, 0.109, 1, 0.9, 0.5)]), matWhite, eyes);
-  part(merged([at(sph(0.0127, 8, 6), -0.048, -0.001, 0.12, 1, 1, 0.35), at(sph(0.0127, 8, 6), 0.048, -0.001, 0.12, 1, 1, 0.35)]), matEye, eyes);
+  part(merged([at(sph(0.0215, 12, 8), -0.048, 0.0, 0.11, 1, 0.9, 0.5), at(sph(0.0215, 12, 8), 0.048, 0.0, 0.11, 1, 0.9, 0.5)]), matWhite, eyes); // v0.14: smaller whites, larger pupils (less googly)
+  part(merged([at(sph(0.0148, 10, 8), -0.048, -0.001, 0.12, 1, 1, 0.35), at(sph(0.0148, 10, 8), 0.048, -0.001, 0.12, 1, 1, 0.35)]), matEye, eyes);
   // v0.11 catchlights: a tiny white dot on each pupil so the eyes look alive close up (flat discs, same trick as the pupils)
   lodFine.push(part(merged([at(sph(0.0055, 6, 4), -0.0425, 0.006, 0.1245, 1, 1, 0.3), at(sph(0.0055, 6, 4), 0.0535, 0.006, 0.1245, 1, 1, 0.3)]), matWhite, eyes));
   // v8.6 expressions: each brow is its own mesh so they can tilt and lift (inner end up = worried or sad, inner end down = angry or focused)
@@ -375,12 +377,15 @@ export function createFigure(scene, {
 
   // v8.6 smoothing: limbs are lathes with a shaped profile (t = 0 at the start joint, 1 at the end joint; the mesh's +y runs
   // start to end, and placeLimb scales y by the segment length), 16 sides, smooth normals.
-  const limb = (r, mat, shape) => {
+  // v0.14: `cut` (a profile segment, 0..8) splits the limb's faces into two material groups, so a short sleeve or a pair of shorts can end in a clean ring
+  const limb = (r, mat, shape, cut = null) => {
     const pts = [new THREE.Vector2(0, -0.5)];
     const N = 8;
     for (let i = 0; i <= N; i++) { const t = i / N; pts.push(new THREE.Vector2(r * (typeof shape === 'function' ? shape(t) : shape), t - 0.5)); }
     pts.push(new THREE.Vector2(0, 0.5));
-    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), mat); m.castShadow = true; body.add(m); return m;
+    const geo = new THREE.LatheGeometry(pts, SIDES);
+    if (cut !== null) { const per = SIDES * 6, n = (cut + 1) * per; geo.clearGroups(); geo.addGroup(0, n, 0); geo.addGroup(n, geo.index.count - n, 1); }
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; body.add(m); return m;
   };
   const PROFILE = {
     upperArm: (t) => 1 - 0.28 * t + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.2)),   // deltoid, a little biceps, slim above the elbow
@@ -388,25 +393,28 @@ export function createFigure(scene, {
     thigh: (t) => 1 - 0.3 * t + 0.06 * Math.sin(Math.PI * t),                         // wide at the hip, narrowing to the knee
     shin: (t) => 0.82 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.9)) * (1 - 0.35 * t) - 0.3 * t * t, // calf, then the ankle
   };
-  const ball = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat); m.castShadow = true; body.add(m); return m; };
+  const SIDES = 16; // v0.14: limb sides (was 12); joint and hand balls are rounder too, so the seams at shoulder, elbow and knee are smooth
+  const SLEEVE_CUT = 4; // profile segment 4 ends at 0.5 of the limb: short sleeves reach mid upper arm, shorts mid thigh
+  const ball = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); return m; };
   const handR_ = 0.078;
   const parts = {
-    upperArmR: limb(0.075, matShirt, PROFILE.upperArm), foreArmR: limb(0.062, matSkin, PROFILE.foreArm), handR: ball(handR_, matGlove),
-    upperArmL: limb(0.075, matShirt, PROFILE.upperArm), foreArmL: limb(0.062, matSkin, PROFILE.foreArm), handL: ball(handR_, matGlove),
-    thighR: limb(0.108, matPants, PROFILE.thigh), shinR: limb(0.084, matPants, PROFILE.shin),
-    thighL: limb(0.108, matPants, PROFILE.thigh), shinL: limb(0.084, matPants, PROFILE.shin),
+    upperArmR: limb(0.075, matShirt, PROFILE.upperArm, SLEEVE_CUT), foreArmR: limb(0.062, matSkin, PROFILE.foreArm), handR: ball(handR_, matGlove),
+    upperArmL: limb(0.075, matShirt, PROFILE.upperArm, SLEEVE_CUT), foreArmL: limb(0.062, matSkin, PROFILE.foreArm), handL: ball(handR_, matGlove),
+    thighR: limb(0.108, matPants, PROFILE.thigh, SLEEVE_CUT), shinR: limb(0.084, matPants, PROFILE.shin),
+    thighL: limb(0.108, matPants, PROFILE.thigh, SLEEVE_CUT), shinL: limb(0.084, matPants, PROFILE.shin),
   };
   // elbow and knee balls hide the gap where two tapered segments meet
-  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); m.castShadow = true; body.add(m); return m; };
+  const joint = (r, mat) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.castShadow = true; body.add(m); return m; };
   const jointBalls = {
-    elbowR: joint(0.062, matSkin), elbowL: joint(0.062, matSkin),
-    kneeR: joint(0.082, matPants), kneeL: joint(0.082, matPants),
+    elbowR: joint(0.057, matSkin), elbowL: joint(0.057, matSkin), // v0.14: no wider than the limb ends they join, so they do not show as lumps
+    kneeR: joint(0.077, matPants), kneeL: joint(0.077, matPants),
   };
   // v8.6 slice 4: a sleeve trim band at the end of each upper arm, and (a trouser side stripe on thigh and shin
+  const cuffs = [];
   for (const ua of [parts.upperArmR, parts.upperArmL]) {
     const cuffTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.059, 0.1, 14), matTrim);
     cuffTrim.position.y = 0.4;
-    ua.add(cuffTrim); lodFine.push(cuffTrim);
+    ua.add(cuffTrim); lodFine.push(cuffTrim); cuffs.push(cuffTrim);
   }
   const stripes = {};
   for (const k of ['thighR', 'shinR', 'thighL', 'shinL']) {
@@ -431,15 +439,18 @@ export function createFigure(scene, {
     m.position.y = 0.3; m.visible = false; fa.add(m); lodFine.push(m); return m;
   });
   /** long sleeves put the shirt on the forearms and elbows */
-  function setSleeves(long) {
+  function setSleeves(kind) {
+    const long = kind === true || kind === 'long', short = kind === 'short';
     for (const m of [parts.foreArmR, parts.foreArmL, jointBalls.elbowR, jointBalls.elbowL]) m.material = long ? matShirt : matSkin;
+    for (const m of [parts.upperArmR, parts.upperArmL]) m.material = short ? [matShirt, matSkin] : matShirt; // v0.14 'short': the sleeve ends mid upper arm
+    for (const c of cuffs) { c.position.y = 0.4; c.visible = !short; } // a short sleeve ends in a plain hem
   }
 
   /** v0.12 legwear: 'long' (trousers over thigh and shin, the default), 'shorts' (trousers on the thigh, bare shin and knee) or 'bare' (skin all the way up, for a skirt or a dress) */
   function setLegwear(kind) {
     const bare = kind === 'bare', shorts = kind === 'shorts';
     for (const s of ['R', 'L']) {
-      parts['thigh' + s].material = bare ? matSkin : matPants;
+      parts['thigh' + s].material = bare ? matSkin : shorts ? [matPants, matSkin] : matPants; // v0.14: shorts end mid thigh
       parts['shin' + s].material = bare || shorts ? matSkin : matPants;
       jointBalls['knee' + s].material = bare || shorts ? matSkin : matPants;
       if (stripes['thigh' + s]) stripes['thigh' + s].visible = stripes['shin' + s].visible = !bare && !shorts;
@@ -565,7 +576,7 @@ export function createFigure(scene, {
     if (secondaryOn) secondaryStep(pose, secDt); else { sec.ready = false; secExtra = { p: 0, y: 0, r: 0, nod: 0 }; sec.hx.x = sec.hz.x = sec.hr.x = 0; }
     torso.rotation.set(finite(pose.pitch) + secExtra.p, finite(pose.yaw) + secExtra.y, finite(pose.roll) + secExtra.r);
     hem.rotation.set(sec.hx.x, sec.hr.x, sec.hz.x);
-    hem.position.set(sec.hz.x * 0.12, 0.14, -sec.hx.x * 0.12); // pivot is the hem's centre, so shift it too: it visibly trails
+    hem.position.set(sec.hz.x * 0.12, hemY, -sec.hx.x * 0.12); // pivot is the hem's centre, so shift it too: it visibly trails
     root.updateMatrixWorld(true);
 
     let look = null;
@@ -612,9 +623,10 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim } = {}) {
     if (legwear !== undefined) setLegwear(legwear);
-    if (sleeves !== undefined) setSleeves(sleeves === 'long');
+    if (sleeves !== undefined) setSleeves(sleeves);
+    if (shirtTrim !== undefined) { for (const m of hoopBits) m.visible = shirtTrim !== 'plain'; hemY = shirtTrim === 'plain' ? 0.11 : 0.14; hemLong = shirtTrim === 'plain' ? 1.4 : 1; hem.scale.set(1.1, hemLong, shirtTrim === 'plain' ? 0.84 : 0.74); }
     if (wristbands !== undefined) for (const m of wrists) m.visible = !!wristbands && sleeves !== 'long';
     if (height !== undefined || girth !== undefined) applyBuild(height ?? heightNow, girth ?? girthNow);
     if (s !== undefined) matShirt.color.set(s);
@@ -684,7 +696,7 @@ export function createFigure(scene, {
     scene.remove(root, body);
     for (const g of [root, body]) g.traverse((o) => {
       o.geometry?.dispose();
-      if (o.material && o.material !== _contactMat) { o.material.map?.dispose(); o.material.dispose(); }
+      for (const mt of [].concat(o.material || [])) if (mt !== _contactMat) { mt.map?.dispose(); mt.dispose(); }
     });
   }
 
