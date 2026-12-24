@@ -94,3 +94,23 @@ test('close-up kit options: plain shirt, short sleeves, shorts end mid thigh (v0
   f.setKit({ sleeves: 'short', legwear: 'shorts', shirtTrim: 'plain' }); f.update(pose()); finiteScene(scene);
   f.dispose(); assert.equal(scene.children.length, 0);
 });
+
+test('hands: fist is opt-in, one mesh a hand, turned to the forearm; a lite figure has fewer triangles (v0.15)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, { skin: 0xabcdef });
+  const tris = () => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; };
+  const nodes = () => { let n = 0; scene.traverse(() => n++); return n; };
+  const p = pose(); f.setKit({}); f.update(p); // the first setKit settles the hair cap
+  const base = tris(), baseNodes = nodes();
+  assert.ok(f.body.children.length > 0);
+  f.setKit({ hands: 'fist' }); f.update(p); finiteScene(scene);
+  assert.equal(nodes(), baseNodes); // a hand is still one mesh
+  assert.ok(tris() > base, 'the fist has more triangles than the ball');
+  const hand = f.body.children.find((m) => m.geometry.type === 'BufferGeometry' && m.position.distanceTo(f.joints.armR.c) < 1e-6);
+  assert.ok(hand, 'the right hand is the merged fist at the wrist');
+  assert.ok(Math.abs(hand.quaternion.length() - 1) < 1e-6);
+  f.setLod(1); f.update(p); const lite = tris(); finiteScene(scene);
+  f.setLod(0); assert.ok(tris() > lite, 'lite has fewer triangles'); // fewer limb sides and ball segments
+  f.setMirror(true); f.update(p); finiteScene(scene);
+  f.setKit({ hands: 'ball' }); f.update(p); assert.equal(tris(), base + 0); // the ball is back (the knee fix changed no count)
+  f.setLod(2); f.dispose(); assert.equal(scene.children.length, 0);
+});

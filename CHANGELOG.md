@@ -1,5 +1,14 @@
 # Changelog (engine)
 
+## 0.15.0: hands with fingers (opt-in), cheaper lite figures, two seam fixes
+Look only; no pose or size change. From the comparison with cricket's players (tennis slice 2.1e): cricket's `humanoid.js` is behind this rig on face and limbs, so what makes its figures read better is kit, light and camera (tennis does those in the game); the rig gaps were the mitt hands and two seams.
+- **`setKit({ hands: 'fist' })`** (default `'ball'`, unchanged): each hand becomes one merged mesh, a palm with four curled fingers and a thumb, turned to the forearm every frame (thumb on the inner side, also on a mirrored figure). Same node count; about 350 more triangles a hand. A lite figure (setLod 1 or 2) draws the mitt ball again.
+- **Lite figures are cheaper:** `setLod(1)` and `setLod(2)` swap every limb to 10 sides and every joint and hand ball to 10 x 7 segments (built on first use, put back by `setLod(0)`). In tennis on court that is about 40,000 triangles fewer, which pays for the fingers.
+- **Seam fixes (every kit):** the elbow ball is 0.0635 (was 0.057): the forearm's top disc (0.0608) poked out of the upper arm as a jagged ring; the knee ball is 0.081 (was 0.077): it nearly coincided with the thigh end (0.0756) and z-fought at the shorts hem.
+- Not ported on purpose: cricket's `?toon` outline (a trial, off by default there, one more draw call per body mesh) and `?flatlight` (a debugging aid).
+- Tests: `test/figure.test.js` (fist: same nodes, more triangles, hand turned, lite has fewer triangles, ball restored, mirror, dispose).
+- **Not verified:** how the fist looks in cricket, baseball or golf (opt-in; the seam fixes do change them on a bump); hand shape at game distance on a phone; frame rate on any GPU.
+
 ## 0.14.0: close-up figure art pass (opt-in kit options plus smoother joints)
 Look only; no pose or size change. Hand play on tennis (Dec 24, 2026) found the figure poor on a close shot (400 to 700 px tall), where the rig, drawn for a camera 15 to 20 m away, shows its seams.
 - **New `setKit` options (defaults unchanged, so cricket-style kits look as before):** `shirtTrim: 'plain'` (no hoops or V-neck placket, and a longer, wider hem so no pelvis shows under the shirt); `sleeves: 'short'` (the sleeve ends mid upper arm in a clean ring and the cuff band is hidden; `'long'` as before; anything else is the old three-quarter sleeve); `legwear: 'shorts'` now ends mid thigh (it used to run to the knee and read as trousers). Short sleeves and shorts split the limb into two material zones (`limb(..., cut)` adds two geometry groups), so the join is a ring, not a zigzag where two shapes cross.
