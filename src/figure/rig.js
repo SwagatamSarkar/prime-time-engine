@@ -434,6 +434,16 @@ export function createFigure(scene, {
     for (const m of [parts.foreArmR, parts.foreArmL, jointBalls.elbowR, jointBalls.elbowL]) m.material = long ? matShirt : matSkin;
   }
 
+  /** v0.12 legwear: 'long' (trousers over thigh and shin, the default), 'shorts' (trousers on the thigh, bare shin and knee) or 'bare' (skin all the way up, for a skirt or a dress) */
+  function setLegwear(kind) {
+    const bare = kind === 'bare', shorts = kind === 'shorts';
+    for (const s of ['R', 'L']) {
+      parts['thigh' + s].material = bare ? matSkin : matPants;
+      parts['shin' + s].material = bare || shorts ? matSkin : matPants;
+      jointBalls['knee' + s].material = bare || shorts ? matSkin : matPants;
+      if (stripes['thigh' + s]) stripes['thigh' + s].visible = stripes['shin' + s].visible = !bare && !shorts;
+    }
+  }
   const poleArmR = new THREE.Vector3(-0.7, -0.7, -0.2);
   const poleArmL = new THREE.Vector3(0.7, -0.7, -0.2);
   const tmp = {
@@ -601,7 +611,8 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear } = {}) {
+    if (legwear !== undefined) setLegwear(legwear);
     if (sleeves !== undefined) setSleeves(sleeves === 'long');
     if (wristbands !== undefined) for (const m of wrists) m.visible = !!wristbands && sleeves !== 'long';
     if (height !== undefined || girth !== undefined) applyBuild(height ?? heightNow, girth ?? girthNow);
@@ -613,7 +624,7 @@ export function createFigure(scene, {
     if (pattern !== undefined || tr !== undefined) { if (pattern !== undefined) patName = pattern; if (tr !== undefined) patColor = typeof tr === 'number' ? '#' + tr.toString(16).padStart(6, '0') : tr; drawPattern(); }
     if (bd !== undefined) beardMesh.visible = !!bd;
     if (beardStyle !== undefined) { beardMesh.visible = beardStyle === 'full'; goateeMesh.visible = beardStyle === 'goatee'; mousMesh.visible = beardStyle === 'moustache'; }
-    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban'; turbanGroup.visible = headwear === 'turban'; }
+    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; } // v0.12: 'none' is a bare head
     setLook({ hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth });
     if (numColor !== undefined) backColor = numColor;
     if (sp !== undefined || numColor !== undefined) {
