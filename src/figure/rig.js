@@ -248,27 +248,31 @@ export function createFigure(scene, {
   // 1.4 cm proud of it, so from a little to one side they slid across the eye and the player seemed to look away.
   part(merged([at(sph(0.024, 10, 8), -0.048, 0.0, 0.109, 1, 0.9, 0.5), at(sph(0.024, 10, 8), 0.048, 0.0, 0.109, 1, 0.9, 0.5)]), matWhite, eyes);
   part(merged([at(sph(0.0127, 8, 6), -0.048, -0.001, 0.12, 1, 1, 0.35), at(sph(0.0127, 8, 6), 0.048, -0.001, 0.12, 1, 1, 0.35)]), matEye, eyes);
+  // v0.11 catchlights: a tiny white dot on each pupil so the eyes look alive close up (flat discs, same trick as the pupils)
+  part(merged([at(sph(0.0055, 6, 4), -0.0425, 0.006, 0.1245, 1, 1, 0.3), at(sph(0.0055, 6, 4), 0.0535, 0.006, 0.1245, 1, 1, 0.3)]), matWhite, eyes);
   // v8.6 expressions: each brow is its own mesh so they can tilt and lift (inner end up = worried or sad, inner end down = angry or focused)
   const brows = new THREE.Group(); head.add(brows);
-  const browL = new THREE.Mesh(box(0.066, 0.02, 0.016), matBrow), browR = new THREE.Mesh(box(0.066, 0.02, 0.016), matBrow);
+  const browGeo = new THREE.CapsuleGeometry(0.0085, 0.05, 2, 6).rotateZ(Math.PI / 2).scale(1, 1, 0.8); // v0.11: a rounded stroke, not a slab
+  const browL = new THREE.Mesh(browGeo, matBrow), browR = new THREE.Mesh(browGeo, matBrow);
   browL.position.set(-0.05, 0.04, 0.111); browR.position.set(0.05, 0.04, 0.111);
   browL.rotation.z = 0.14; browR.rotation.z = -0.14;
   brows.add(browL, browR);
   const mouthGeo = {
-    neutral: merged([at(box(0.052, 0.011, 0.012), 0, -0.058, 0.116)]),
+    // v0.11: the resting mouth is a shallow, soft arc (a lower arc of a large circle), not a bar
+    neutral: merged([at(new THREE.TorusGeometry(0.07, 0.0055, 4, 10, 0.8), 0, 0.012, 0.114, 1, 1, 1, 0, Math.PI * 1.5 - 0.4)]),
     smile: merged([at(new THREE.TorusGeometry(0.032, 0.007, 4, 8, Math.PI), 0, -0.04, 0.117, 1, 1, 1, 0, Math.PI)]),
     // expression mouths (not personalities): a wide grin, an open roar, a frown and a tight line
-    grin: merged([at(new THREE.TorusGeometry(0.043, 0.009, 4, 10, Math.PI), 0, -0.034, 0.115, 1, 1, 1, 0, Math.PI)]),
+    grin: merged([at(new THREE.TorusGeometry(0.038, 0.0065, 4, 10, Math.PI * 0.85), 0, -0.024, 0.115, 1, 1, 1, 0, Math.PI * 1.5 - Math.PI * 0.425)]), // v0.11: slimmer, a shorter arc
     open: merged([at(sph(0.034, 10, 8), 0, -0.062, 0.108, 1.15, 1.0, 0.35)]),
     frown: merged([at(new THREE.TorusGeometry(0.03, 0.008, 4, 8, Math.PI), 0, -0.07, 0.116, 1, 1, 1, 0, 0)]),
-    tight: merged([at(box(0.036, 0.01, 0.012), 0, -0.058, 0.116)]),
+    tight: merged([at(new THREE.CapsuleGeometry(0.005, 0.03, 2, 4).rotateZ(Math.PI / 2), 0, -0.058, 0.116)]),
   };
   const mouth = part(mouthGeo.neutral, matMouth);
   let mouthBase = 'neutral';
   part(merged([at(sph(0.025, 6, 5), -0.124, -0.005, -0.005, 0.5, 1, 0.8), at(sph(0.025, 6, 5), 0.124, -0.005, -0.005, 0.5, 1, 0.8)]), matSkin);
-  const nose = part(merged([at(sph(0.022, 8, 6), 0, 0, 0)]), matSkin);
-  nose.position.set(0, -0.02, 0.122);
-  const nape = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 8, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.3), matHair);
+  const nose = part(merged([at(sph(0.02, 8, 6), 0, 0.004, 0, 0.9, 1.25, 1.05), at(sph(0.014, 6, 5), 0, -0.012, 0.008, 1.5, 0.8, 0.9)]), matSkin); // v0.11: a bridge and a rounder tip
+  nose.position.set(0, -0.016, 0.12);
+  const nape = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 8, Math.PI * 0.85, Math.PI * 1.3, Math.PI * 0.32, Math.PI * 0.3), matHair); // v0.11: the back half only (it used to ring the whole head and hid the forehead)
   nape.position.set(0, 0.0, -0.012);
   nape.rotation.x = 0.35;
   head.add(nape);
@@ -286,10 +290,11 @@ export function createFigure(scene, {
   const mousMesh = part(merged([at(box(0.04, 0.014, 0.014), -0.02, -0.032, 0.119, 1, 1, 1, 0, 0.18), at(box(0.04, 0.014, 0.014), 0.02, -0.032, 0.119, 1, 1, 1, 0, -0.18)]), matHair);
   mousMesh.visible = false;
   // hair: a cap of hair plus a few shapes per style; the cap is hidden under headgear
-  const hairCap = part(new THREE.SphereGeometry(0.1305, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), matHairCap);
+  // v0.11: ends at brow height (was 0.52 pi, a fringe that covered the brows and half the forehead)
+  const hairCap = part(new THREE.SphereGeometry(0.1305, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.36), matHairCap);
   hairCap.position.y = 0.004;
   // every head wears something (cap or hat), so styles show below the rim: sideburns, a longer back, or curls
-  const sideburns = [at(box(0.012, 0.06, 0.03), -0.12, -0.01, 0.045), at(box(0.012, 0.06, 0.03), 0.12, -0.01, 0.045)];
+  const sideburns = [at(sph(0.03, 6, 5), -0.108, 0.004, 0.05, 0.4, 1.1, 0.7), at(sph(0.03, 6, 5), 0.108, 0.004, 0.05, 0.4, 1.1, 0.7)]; // v0.11: tapered pads hugging the head, not flat panels
   const curls = [];
   for (let k = 0; k < 9; k++) { const a = (Math.PI * 0.4) + (k / 8) * Math.PI * 1.2; curls.push(at(sph(0.036, 6, 5), Math.sin(a) * 0.118, 0.0 + (k % 2) * 0.012, Math.cos(a) * 0.118)); }
   const hairGeo = {
@@ -320,7 +325,7 @@ export function createFigure(scene, {
     capGroup.add(cap);
     // a peak in the trim colour, and a trim band
     const halfDisc = new THREE.CylinderGeometry(0.115, 0.115, 0.01, 12, 1, false, 0, Math.PI).rotateY(-Math.PI / 2);
-    part(merged([at(halfDisc, 0, 0.1, 0.1, 1, 1, 0.9, -0.2), at(new THREE.TorusGeometry(0.134, 0.006, 4, 16), 0, 0.088, 0, 1, 1, 1, Math.PI / 2)]), matTrim, capGroup); // v8.6: band and peak move up with the cap
+    part(merged([at(halfDisc, 0, 0.066, 0.098, 1, 1, 0.9, 0.1), at(new THREE.TorusGeometry(0.134, 0.006, 4, 16), 0, 0.088, 0, 1, 1, 1, Math.PI / 2)]), matTrim, capGroup); // v8.6: band and peak move up with the cap
     // v8.6 turban (team colour): a wrapped dome with crossing bands and a front knot; shown instead of the cap by setKit({ headwear: 'turban' })
     turbanGroup = new THREE.Group(); turbanGroup.visible = false; head.add(turbanGroup);
     const tdome = cast(new THREE.Mesh(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), matShirt));

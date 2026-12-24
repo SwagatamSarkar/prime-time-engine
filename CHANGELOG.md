@@ -1,5 +1,10 @@
 # Changelog (engine)
 
+## 0.11.0: a better face on the shared figure rig
+- `figure/rig.js` only, look only (no API change, no pose or size change). From a close-up render of the golfer's head: the hair no longer rings the whole head and hid the brows (the top cap now ends at brow height; the nape is the back and sides only); the cap peak sits on the cap's rim and droops forward (it floated above the band and tilted up); brows are rounded strokes; the resting mouth is a soft shallow arc (not a bar); the grin is slimmer; a bridge and tip on the nose; tapered sideburns; a catchlight on each pupil.
+- Changes how tennis, baseball and golf figures look (cricket keeps its own copy).
+- **Not verified:** how it looks at game distance in each game (checked only in a close-up render of the golfer's kit, in software GL), the other hairstyles, hats, beards, turbans and the Low-detail tier by eye; the games' fingerprints (view only, so they should not move).
+
 ## 0.10.0: shared figure rig
 - New `figure/rig.js` (`createFigure(scene, options)`, `setCharacterDetail`, `setSecondaryMotion`) and `figure/color.js`, copied from cricket's `players/humanoid.js`. Left out: batting pads, helmet, keeper gloves, `?toon` and `?flatlight`. Limbs and shoes now sit in one `body` group, and there is a `dispose()`.
 - Cricket is unchanged and keeps its own copy.
