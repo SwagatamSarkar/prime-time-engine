@@ -51,3 +51,25 @@ test('legwear and a bare head (v0.12)', () => {
   assert.equal(f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1).length, cap.length);
   f.update(pose()); finiteScene(scene);
 });
+
+test('setLod takes parts out of the scene graph and level 0 puts them back (v0.13)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, { skin: 0xabcdef });
+  const nodes = () => { let n = 0; scene.traverse(() => n++); return n; };
+  const meshes = () => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.castShadow) n++; }); return n; };
+  const full = nodes(), shadows = meshes();
+  assert.equal(f.lod, 0);
+  f.setLod(1); const lite = nodes();
+  f.setLod(2); const min = nodes();
+  assert.ok(full - lite >= 15, `lite ${full} -> ${lite}`);
+  assert.ok(lite - min >= 8, `minimal ${lite} -> ${min}`);
+  assert.equal(meshes(), 0); // minimal casts no shadow
+  assert.equal(f.lod, 2);
+  // a lite or minimal figure still poses, and its hands still reach
+  const p = pose(); f.update(p); finiteScene(scene);
+  assert.ok(f.joints.armR.c.distanceTo(p.handR) < 0.02);
+  f.setKit({ shirt: 0x336699, legwear: 'shorts', headwear: 'none', wristbands: true }); f.setFace('joy'); f.update(p); finiteScene(scene);
+  f.setLod(1); assert.equal(nodes(), lite); assert.ok(meshes() > 0 && meshes() <= shadows); // lite still casts a shadow
+  f.setLod(0); assert.equal(nodes(), full); assert.equal(meshes(), shadows); // everything is back
+  f.setLod(7); assert.equal(f.lod, 2); f.setLod(-3); assert.equal(f.lod, 0); f.setLod(NaN); assert.equal(f.lod, 0);
+  f.setLod(2); f.dispose(); assert.equal(scene.children.length, 0);
+});
