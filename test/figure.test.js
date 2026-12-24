@@ -34,7 +34,8 @@ test('setVisible hides the limbs too, and dispose empties the scene', () => {
 test('legwear and a bare head (v0.12)', () => {
   const scene = new THREE.Scene(), f = createFigure(scene, { pants: 0x123456, skin: 0xabcdef });
   const body = scene.children.find((c) => c.children.length > 10 && !c.children.some((k) => k.userData?.contact));
-  const trousers = () => body.children.filter((m) => m.visible && m.material?.color?.getHex?.() === 0x123456).length;
+  const isPants = (mt) => [].concat(mt || []).some((x) => x.color?.getHex?.() === 0x123456);
+  const trousers = () => body.children.filter((m) => m.visible && isPants(m.material)).length;
   const long = trousers();
   f.setKit({ legwear: 'shorts' }); const shorts = trousers();
   f.setKit({ legwear: 'bare' }); const bare = trousers();
@@ -72,4 +73,24 @@ test('setLod takes parts out of the scene graph and level 0 puts them back (v0.1
   f.setLod(0); assert.equal(nodes(), full); assert.equal(meshes(), shadows); // everything is back
   f.setLod(7); assert.equal(f.lod, 2); f.setLod(-3); assert.equal(f.lod, 0); f.setLod(NaN); assert.equal(f.lod, 0);
   f.setLod(2); f.dispose(); assert.equal(scene.children.length, 0);
+});
+
+test('close-up kit options: plain shirt, short sleeves, shorts end mid thigh (v0.14)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, { shirt: 0x112233, pants: 0x123456, skin: 0xabcdef });
+  const visible = () => { let n = 0; scene.traverse((o) => { if (o.isMesh && o.visible) { let v = true; for (let p = o; p; p = p.parent) if (!p.visible) v = false; if (v) n++; } }); return n; };
+  f.setKit({}); // the first setKit settles the hair cap under the headgear
+  const full = visible();
+  f.setKit({ shirtTrim: 'plain' });
+  assert.equal(full - visible(), 4); // two hoops and two placket bars
+  f.setKit({ shirtTrim: 'full' }); assert.equal(visible(), full);
+  const arms = []; scene.traverse((o) => { if (o.isMesh && Array.isArray(o.material) === false && o.geometry.type === 'LatheGeometry') arms.push(o); });
+  f.setKit({ sleeves: 'short', legwear: 'shorts' });
+  const split = []; scene.traverse((o) => { if (o.isMesh && Array.isArray(o.material)) split.push(o); });
+  assert.equal(split.length, 4); // two sleeves and two thighs have a shirt (or trouser) zone and a skin zone
+  for (const m of split) { assert.equal(m.geometry.groups.length, 2); const g = m.geometry.groups; assert.equal(g[0].start + g[0].count, g[1].start); assert.equal(g[1].start + g[1].count, m.geometry.index.count); }
+  f.setKit({ sleeves: 'half', legwear: 'long' });
+  const left = []; scene.traverse((o) => { if (o.isMesh && Array.isArray(o.material)) left.push(o); });
+  assert.equal(left.length, 0); // back to the defaults: whole-limb materials
+  f.setKit({ sleeves: 'short', legwear: 'shorts', shirtTrim: 'plain' }); f.update(pose()); finiteScene(scene);
+  f.dispose(); assert.equal(scene.children.length, 0);
 });
