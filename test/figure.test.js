@@ -44,7 +44,10 @@ test('legwear and a bare head (v0.12)', () => {
   const cap = f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1);
   f.setKit({ headwear: 'none' });
   assert.ok(f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1).length < cap.length);
+  const hairCap = () => f.head.children.find((c) => c.isMesh && c.geometry.type === 'SphereGeometry' && c.geometry.parameters.radius === 0.1305);
+  assert.equal(hairCap().visible, true); // v0.12.1: a bare head shows its hair
   f.setKit({ headwear: 'cap' });
+  assert.equal(hairCap().visible, false);
   assert.equal(f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1).length, cap.length);
   f.update(pose()); finiteScene(scene);
 });
