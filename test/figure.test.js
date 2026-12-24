@@ -30,3 +30,21 @@ test('setVisible hides the limbs too, and dispose empties the scene', () => {
   f.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test('legwear and a bare head (v0.12)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, { pants: 0x123456, skin: 0xabcdef });
+  const body = scene.children.find((c) => c.children.length > 10 && !c.children.some((k) => k.userData?.contact));
+  const trousers = () => body.children.filter((m) => m.visible && m.material?.color?.getHex?.() === 0x123456).length;
+  const long = trousers();
+  f.setKit({ legwear: 'shorts' }); const shorts = trousers();
+  f.setKit({ legwear: 'bare' }); const bare = trousers();
+  f.setKit({ legwear: 'long' });
+  assert.ok(long > shorts && shorts > bare, `${long} ${shorts} ${bare}`);
+  assert.equal(trousers(), long);
+  const cap = f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1);
+  f.setKit({ headwear: 'none' });
+  assert.ok(f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1).length < cap.length);
+  f.setKit({ headwear: 'cap' });
+  assert.equal(f.head.children.filter((c) => c.isGroup && c.visible && c.children.length > 1).length, cap.length);
+  f.update(pose()); finiteScene(scene);
+});
