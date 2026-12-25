@@ -300,11 +300,20 @@ export function createFigure(scene, {
   const sideburns = [at(sph(0.03, 6, 5), -0.108, 0.004, 0.05, 0.4, 1.1, 0.7), at(sph(0.03, 6, 5), 0.108, 0.004, 0.05, 0.4, 1.1, 0.7)]; // v0.11: tapered pads hugging the head, not flat panels
   const curls = [];
   for (let k = 0; k < 9; k++) { const a = (Math.PI * 0.4) + (k / 8) * Math.PI * 1.2; curls.push(at(sph(0.036, 6, 5), Math.sin(a) * 0.118, 0.0 + (k % 2) * 0.012, Math.cos(a) * 0.118)); }
+  // v0.18 tied hair: the shapes stand clear of the head so they read from behind, where a game camera usually is
+  const bead = ([y, z, r], x = 0) => at(sph(r, 8, 6), x, y, z);
+  const ponytail = [at(sph(0.03, 8, 6), 0, 0.035, -0.135), ...[[0.015, -0.17, 0.042], [-0.035, -0.192, 0.046], [-0.09, -0.196, 0.04], [-0.14, -0.19, 0.03], [-0.182, -0.18, 0.019]].map((b) => bead(b))];
+  const bun = [at(sph(0.068, 10, 8), 0, 0.045, -0.14, 1, 0.92, 0.85)];
+  const braids = [-1, 1].flatMap((s) => [[-0.025, -0.11, 0.034], [-0.07, -0.118, 0.031], [-0.112, -0.122, 0.028], [-0.152, -0.122, 0.025], [-0.19, -0.12, 0.022], [-0.224, -0.116, 0.017]].map((b) => bead(b, s * 0.082)));
+  const TIED = new Set(['ponytail', 'bun', 'braids']);
   const hairGeo = {
     crop: merged(sideburns),
     parted: merged([...sideburns, at(box(0.15, 0.075, 0.035), 0, -0.012, -0.118)]),
     curly: merged([...sideburns, ...curls]),
     long: merged([...sideburns, at(box(0.17, 0.16, 0.05), 0, -0.07, -0.108)]),
+    ponytail: merged([...sideburns, ...ponytail]),
+    bun: merged([...sideburns, ...bun]),
+    braids: merged([...sideburns, ...braids]),
     shaved: merged([at(box(0.001, 0.001, 0.001), 0, 0, 0)]),
   };
   const hairExtra = part(hairGeo.crop, matHair);
@@ -351,7 +360,7 @@ export function createFigure(scene, {
     matHairCap.color.copy(hairStyle === 'shaved' ? mix3(skinNow, hairNow, 0.45) : new THREE.Color(hairNow));
   }
   function setLook({ hairStyle: hs, stubble: st, brow, eyeGap, noseSize, mouth: mo } = {}) {
-    if (hs !== undefined && hairGeo[hs]) { hairStyle = hs; hairExtra.geometry = hairGeo[hs]; hairCap.scale.setScalar(hs === 'shaved' ? 0.975 : hs === 'curly' ? 1.06 : 1); }
+    if (hs !== undefined && hairGeo[hs]) { hairStyle = hs; hairExtra.geometry = hairGeo[hs]; hairCap.scale.setScalar(hs === 'shaved' ? 0.975 : hs === 'curly' ? 1.06 : 1); hairExtra.visible = detailOn || TIED.has(hs); }
     if (st !== undefined) { stubble.userData.level = st; stubble.visible = st > 0 && detailOn && !beardMesh.visible; }
     if (brow !== undefined) brows.scale.y = brow;
     if (eyeGap !== undefined) eyes.scale.x = eyeGap;
@@ -366,7 +375,7 @@ export function createFigure(scene, {
     detailOn = !!on;
     eyes.children[0].visible = detailOn;
     mouth.visible = detailOn;
-    hairExtra.visible = detailOn;
+    hairExtra.visible = detailOn || TIED.has(hairStyle);   // tied hair is part of who a player is: it stays on Low
     stubble.visible = detailOn && (stubble.userData.level || 0) > 0 && !beardMesh.visible;
   }
   rigDetail.add(setDetail);
