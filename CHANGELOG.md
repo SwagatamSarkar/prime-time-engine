@@ -1,5 +1,9 @@
 # Changelog (engine)
 
+## 0.16.0: the post chain's resolution cap is an option
+- `createPost(renderer, scene, camera, { maxRatio })`: the most pixels per CSS pixel the post chain draws. Default 1, as before, so no existing caller changes. Tennis's High tier passes 2: at 1 its picture was softer than the tier below on a Retina screen.
+- **Not verified:** frame rate of the post chain at ratio 2 on any GPU.
+
 ## 0.15.0: hands with fingers (opt-in), cheaper lite figures, two seam fixes
 Look only; no pose or size change. From the comparison with cricket's players (tennis slice 2.1e): cricket's `humanoid.js` is behind this rig on face and limbs, so what makes its figures read better is kit, light and camera (tennis does those in the game); the rig gaps were the mitt hands and two seams.
 - **`setKit({ hands: 'fist' })`** (default `'ball'`, unchanged): each hand becomes one merged mesh, a palm with four curled fingers and a thumb, turned to the forearm every frame (thumb on the inner side, also on a mirrored figure). Same node count; about 350 more triangles a hand. A lite figure (setLod 1 or 2) draws the mitt ball again.
