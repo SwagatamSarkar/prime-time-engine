@@ -68,11 +68,12 @@ class DofPass extends ShaderPass {
   }
 }
 
-export function createPost(renderer, scene, camera) {
+/** `maxRatio`: the most pixels per CSS pixel the chain draws (default 1; a game whose top tier renders at the screen's own ratio passes 2, or its image goes soft). */
+export function createPost(renderer, scene, camera, { maxRatio = POST_MAX_RATIO } = {}) {
   const size = renderer.getSize(new THREE.Vector2());
   const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
-  composer.setPixelRatio(Math.min(renderer.getPixelRatio(), POST_MAX_RATIO));
+  composer.setPixelRatio(Math.min(renderer.getPixelRatio(), maxRatio));
   composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.6, 1.0);
@@ -96,7 +97,7 @@ export function createPost(renderer, scene, camera) {
   return {
     get on() { return on; },
     setOn(v) { on = !!v; },
-    setSize(w, h) { composer.setPixelRatio(Math.min(renderer.getPixelRatio(), POST_MAX_RATIO)); composer.setSize(w, h); },
+    setSize(w, h) { composer.setPixelRatio(Math.min(renderer.getPixelRatio(), maxRatio)); composer.setSize(w, h); },
     /** Called every frame. `fin`: the High-only finish (split-tone). `dofWanted`: the depth of field is allowed (Broadcast camera setting, not switched off):
      *  only then is a depth buffer attached, since a depth texture costs a resolve every frame. `dofNow`: draw it this frame (a replay shows Broadcast even on Classic). */
     setFinish(fin, dofWanted, dofNow = dofWanted) {
