@@ -1,5 +1,9 @@
 # Changelog (engine)
 
+## 0.18.0: tied hair
+- `setKit({ hairStyle })` takes `'ponytail'`, `'bun'` and `'braids'`. Each is one mesh, and it stays visible when character detail is off (Low), unlike the other styles. No existing style changes.
+- **Not verified:** how the three look in cricket, baseball or golf (none asks for them yet).
+
 ## 0.17.1: cheaper anti-aliasing for the post chain
 The `v0.17.0` tag is incomplete (it holds only an import, and `package.json` still says 0.16.0): use 0.17.1.
 - `createPost(..., { samples, fxaa })`: MSAA samples (default 4, as before) and an FXAA last pass (default off). Measured on an Apple M2 with tennis at 1470x830, device ratio 2: ratio 2 with 4 samples was 31 to 34 ms a frame; ratio 1.5 with no samples and FXAA was about 13 ms. Tennis's High tier takes the second.

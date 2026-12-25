@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
-const { createFigure } = await import('../src/figure/rig.js');
+const { createFigure, setCharacterDetail } = await import('../src/figure/rig.js');
 
 const pose = () => ({ hipsY: 0.86, pitch: 0.4, yaw: 0.2, handR: new THREE.Vector3(-0.05, 0.8, 0.45), handL: new THREE.Vector3(0.05, 0.8, 0.45), footR: new THREE.Vector3(-0.2, 0, 0), footL: new THREE.Vector3(0.2, 0, 0), dt: 1 / 60 });
 const finiteScene = (s) => { s.updateMatrixWorld(true); s.traverse((o) => assert.ok(o.matrixWorld.elements.every(Number.isFinite))); };
@@ -113,4 +113,16 @@ test('hands: fist is opt-in, one mesh a hand, turned to the forearm; a lite figu
   f.setMirror(true); f.update(p); finiteScene(scene);
   f.setKit({ hands: 'ball' }); f.update(p); assert.equal(tris(), base + 0); // the ball is back (the knee fix changed no count)
   f.setLod(2); f.dispose(); assert.equal(scene.children.length, 0);
+});
+
+test('tied hair: three shapes of their own, kept on Low (v0.18)', () => {
+  const f = createFigure(new THREE.Scene(), {});
+  const nape = () => f.head.children.filter((c) => c.isMesh);
+  const counts = {};
+  for (const hairStyle of ['crop', 'long', 'ponytail', 'bun', 'braids']) { f.setKit({ hairStyle }); counts[hairStyle] = nape().reduce((n, c) => n + (c.visible ? c.geometry.attributes.position.count : 0), 0); }
+  assert.equal(new Set(Object.values(counts)).size, 5, JSON.stringify(counts));
+  setCharacterDetail(false);
+  f.setKit({ hairStyle: 'crop' }); const low = nape().filter((c) => c.visible).length;
+  f.setKit({ hairStyle: 'ponytail' }); assert.equal(nape().filter((c) => c.visible).length, low + 1);
+  setCharacterDetail(true);
 });
