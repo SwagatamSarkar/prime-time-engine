@@ -1,5 +1,10 @@
 # Changelog (engine)
 
+## 0.17.1: cheaper anti-aliasing for the post chain
+The `v0.17.0` tag is incomplete (it holds only an import, and `package.json` still says 0.16.0): use 0.17.1.
+- `createPost(..., { samples, fxaa })`: MSAA samples (default 4, as before) and an FXAA last pass (default off). Measured on an Apple M2 with tennis at 1470x830, device ratio 2: ratio 2 with 4 samples was 31 to 34 ms a frame; ratio 1.5 with no samples and FXAA was about 13 ms. Tennis's High tier takes the second.
+- **Not verified:** other GPUs.
+
 ## 0.16.0: the post chain's resolution cap is an option
 - `createPost(renderer, scene, camera, { maxRatio })`: the most pixels per CSS pixel the post chain draws. Default 1, as before, so no existing caller changes. Tennis's High tier passes 2: at 1 its picture was softer than the tier below on a Retina screen.
 - **Not verified:** frame rate of the post chain at ratio 2 on any GPU.
