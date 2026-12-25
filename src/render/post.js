@@ -69,10 +69,11 @@ class DofPass extends ShaderPass {
   }
 }
 
-/** `maxRatio`: the most pixels per CSS pixel the chain draws (default 1; a game whose top tier renders at the screen's own ratio passes 2, or its image goes soft). */
-export function createPost(renderer, scene, camera, { maxRatio = POST_MAX_RATIO } = {}) {
+/** `maxRatio`: the most pixels per CSS pixel the chain draws (default 1; a game whose top tier renders sharper than that passes more, or its image goes soft).
+ *  `samples`: MSAA samples of the HDR buffers (default 4; the biggest cost on a Retina screen). `fxaa`: smooth edges in one cheap last pass instead. */
+export function createPost(renderer, scene, camera, { maxRatio = POST_MAX_RATIO, samples = 4, fxaa = false } = {}) {
   const size = renderer.getSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
   const composer = new EffectComposer(renderer, target);
   composer.setPixelRatio(Math.min(renderer.getPixelRatio(), maxRatio));
   composer.setSize(size.x, size.y);
@@ -84,6 +85,7 @@ export function createPost(renderer, scene, camera, { maxRatio = POST_MAX_RATIO 
   const grade = new ShaderPass(GRADE);
   composer.addPass(grade);
   composer.addPass(new OutputPass());
+  if (fxaa) composer.addPass(new FXAAPass()); // last: it reads display colours
   let on = true, finish = false, look = [POST_LOOK.day, POST_LOOK.day, 0];
   // v9.6 screen finish (High tier on a desktop): the split-tone and, for the Broadcast camera, the depth of field. The depth buffer is only
   // attached while it is wanted (a depth texture costs a resolve each frame), and both composer buffers get one because they swap.
