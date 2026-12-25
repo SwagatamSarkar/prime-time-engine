@@ -1,5 +1,8 @@
 # Changelog (engine)
 
+## 0.18.1: a smoother ponytail
+- The 0.18.0 ponytail was a chain of balls that read as a braid from behind; it is now one smooth tail with a tie.
+
 ## 0.18.0: tied hair
 - `setKit({ hairStyle })` takes `'ponytail'`, `'bun'` and `'braids'`. Each is one mesh, and it stays visible when character detail is off (Low), unlike the other styles. No existing style changes.
 - **Not verified:** how the three look in cricket, baseball or golf (none asks for them yet).

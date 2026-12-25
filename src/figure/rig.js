@@ -302,7 +302,9 @@ export function createFigure(scene, {
   for (let k = 0; k < 9; k++) { const a = (Math.PI * 0.4) + (k / 8) * Math.PI * 1.2; curls.push(at(sph(0.036, 6, 5), Math.sin(a) * 0.118, 0.0 + (k % 2) * 0.012, Math.cos(a) * 0.118)); }
   // v0.18 tied hair: the shapes stand clear of the head so they read from behind, where a game camera usually is
   const bead = ([y, z, r], x = 0) => at(sph(r, 8, 6), x, y, z);
-  const ponytail = [at(sph(0.03, 8, 6), 0, 0.035, -0.135), ...[[0.015, -0.17, 0.042], [-0.035, -0.192, 0.046], [-0.09, -0.196, 0.04], [-0.14, -0.19, 0.03], [-0.182, -0.18, 0.019]].map((b) => bead(b))];
+  // one smooth tail: a tie at the crown and a turned teardrop hanging from it, swung a little clear of the neck
+  const tail = new THREE.LatheGeometry([[0, -0.235], [0.018, -0.215], [0.036, -0.165], [0.05, -0.095], [0.047, -0.045], [0.028, -0.008], [0, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 10);
+  const ponytail = [at(sph(0.034, 8, 6), 0, 0.035, -0.138), at(tail, 0, 0.042, -0.155, 1, 1, 0.85, 0.22)];
   const bun = [at(sph(0.068, 10, 8), 0, 0.045, -0.14, 1, 0.92, 0.85)];
   const braids = [-1, 1].flatMap((s) => [[-0.025, -0.11, 0.034], [-0.07, -0.118, 0.031], [-0.112, -0.122, 0.028], [-0.152, -0.122, 0.025], [-0.19, -0.12, 0.022], [-0.224, -0.116, 0.017]].map((b) => bead(b, s * 0.082)));
   const TIED = new Set(['ponytail', 'bun', 'braids']);
