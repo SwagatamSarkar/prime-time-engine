@@ -1,5 +1,8 @@
 # Changelog (engine)
 
+## 0.19.2: fixes 0.19.1
+- The `v0.19.1` tag does not parse (a comment swallowed the end of a line in `figure/rig.js`, and it was tagged over a failing test): use 0.19.2.
+
 ## 0.19.1: fewer shadow draws on the athletic build
 - Only the waist of the added parts casts a shadow (the others lie on parts that already do).
 
