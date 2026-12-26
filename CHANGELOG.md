@@ -1,5 +1,8 @@
 # Changelog (engine)
 
+## 0.19.1: fewer shadow draws on the athletic build
+- Only the waist of the added parts casts a shadow (the others lie on parts that already do).
+
 ## 0.19.0: an athletic build (opt-in)
 - `setKit({ build: 'athletic' })`, for a game that shows its figures large: a shaped torso and waist, shorts and short sleeves that stand off the limb, a jaw, fuller hair and rounded shoes. Five more meshes a figure. The default, `'classic'`, is unchanged, so no existing game changes.
 - **Not verified:** how it looks in cricket, baseball or golf (none asks for it); long sleeves and long legwear with the build (tennis uses short and shorts).
