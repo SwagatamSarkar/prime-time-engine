@@ -669,10 +669,12 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build } = {}) {
     if (hands !== undefined) setHands(hands);
-    if (legwear !== undefined) setLegwear(legwear);
-    if (sleeves !== undefined) setSleeves(sleeves);
+    if (legwear !== undefined) { legKind = legwear; setLegwear(legwear); }
+    if (sleeves !== undefined) { sleeveKind = sleeves === true ? 'long' : sleeves || 'plain'; setSleeves(sleeves); }
+    if (build !== undefined) buildKind = build === 'athletic' ? 'athletic' : 'classic';
+    if (build !== undefined || legwear !== undefined || sleeves !== undefined) dressBuild();
     if (shirtTrim !== undefined) { for (const m of hoopBits) m.visible = shirtTrim !== 'plain'; hemY = shirtTrim === 'plain' ? 0.11 : 0.14; hemLong = shirtTrim === 'plain' ? 1.4 : 1; hem.scale.set(1.1, hemLong, shirtTrim === 'plain' ? 0.84 : 0.74); }
     if (wristbands !== undefined) for (const m of wrists) m.visible = !!wristbands && sleeves !== 'long';
     if (height !== undefined || girth !== undefined) applyBuild(height ?? heightNow, girth ?? girthNow);
@@ -685,6 +687,7 @@ export function createFigure(scene, {
     if (bd !== undefined) beardMesh.visible = !!bd;
     if (beardStyle !== undefined) { beardMesh.visible = beardStyle === 'full'; goateeMesh.visible = beardStyle === 'goatee'; mousMesh.visible = beardStyle === 'moustache'; }
     if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; bareHead = headwear === 'none'; } // v0.12: 'none' is a bare head
+    if (athletic) { athletic.shirtOpen.color.copy(matShirt.color); athletic.pantsOpen.color.copy(matPants.color); }
     setLook({ hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth });
     if (numColor !== undefined) backColor = numColor;
     if (sp !== undefined || numColor !== undefined) {
@@ -699,6 +702,48 @@ export function createFigure(scene, {
       back.visible = number != null;
       if (number != null) { drawBack(backCanvas, number, name, backColor); backTex.needsUpdate = true; }
     }
+  }
+
+  // v0.19 build: setKit({ build: 'athletic' }) is for a game that shows its figures large: a shaped torso, shorts and short sleeves that stand
+  // off the limb, a jaw, fuller hair and rounded shoes. 'classic' (the default) is the figure as before.
+  let athletic = null;
+  function makeAthletic() {
+    const lathe = (pts, n = 20) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+    const mesh = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; soften(m); return m; };
+    const torsoGeo = lathe([[0, 0.1], [0.15, 0.105], [0.145, 0.2], [0.162, 0.3], [0.197, 0.42], [0.21, 0.5], [0.202, 0.57], [0.17, 0.625], [0.085, 0.665], [0, 0.668]]);
+    const bootG = () => mergeGeometries([
+      new THREE.CapsuleGeometry(0.062, 0.13, 3, 10).rotateX(Math.PI / 2).scale(1, 0.82, 1).translate(0, 0.002, 0.026),
+      new THREE.CylinderGeometry(0.056, 0.062, 0.07, 10).translate(0, 0.03, -0.03),
+    ]);
+    const tube = (rEnd, rRoot, from, to, mat) => mesh(new THREE.CylinderGeometry(rEnd, rRoot, to - from, 14, 1, true).translate(0, (from + to) / 2, 0), mat); // a limb runs from y -0.5 (root) to +0.5
+    const cloth = (m) => { m.side = THREE.DoubleSide; return m; };
+    const shirtOpen = cloth(matShirt.clone()), pantsOpen = cloth(matPants.clone()); addRim(shirtOpen); addRim(pantsOpen);
+    const shorts = ['thighR', 'thighL'].map((k) => { const m = tube(0.11, 0.122, -0.56, 0.2, pantsOpen); parts[k].add(m); return m; });
+    const sleeves = ['upperArmR', 'upperArmL'].map((k) => { const m = tube(0.081, 0.09, -0.52, 0.04, shirtOpen); parts[k].add(m); return m; });
+    const waist = mesh(lathe([[0, -0.11], [0.12, -0.095], [0.168, -0.02], [0.155, 0.08], [0.148, 0.12], [0, 0.125]]), matPants); waist.scale.set(1.14, 1, 0.82); hips.add(waist);
+    const jaw = mesh(new THREE.SphereGeometry(0.092, 14, 10).scale(1, 0.82, 1.04).translate(0, -0.045, 0.018), matSkin); head.add(jaw);
+    return { shirtOpen, pantsOpen, shorts, sleeves, waist, jaw, torsoGeo, classicGeo: chest.geometry, boots: [bootG(), bootG()], classicBoots: [shoeR.geometry, shoeL.geometry] };
+  }
+  let buildKind = 'classic', sleeveKind = 'long', legKind = 'long';
+  /** Show the parts of the build in use, over whatever `setSleeves` and `setLegwear` last chose. */
+  function dressBuild() {
+    const on = buildKind === 'athletic';
+    if (on && !athletic) athletic = makeAthletic();
+    if (!athletic) return;
+    const a = athletic, shortSleeves = on && sleeveKind === 'short', shorts = on && legKind === 'shorts';
+    for (const m of a.sleeves) m.visible = shortSleeves;
+    for (const m of a.shorts) m.visible = shorts;
+    if (shortSleeves) for (const k of ['upperArmR', 'upperArmL']) parts[k].material = matSkin;
+    if (shorts) for (const k of ['thighR', 'thighL']) parts[k].material = matSkin;
+    a.waist.visible = a.jaw.visible = on;
+    pelvis.visible = !on; yoke.visible = !on; hem.visible = !on;
+    sponsor.scale.z = on ? 1.05 : 1;   // the shaped chest stands a little prouder than the tapered one
+    chest.geometry = on ? a.torsoGeo : a.classicGeo;
+    chest.position.y = on ? 0 : 0.36;
+    shoeR.geometry = on ? a.boots[0] : a.classicBoots[0]; shoeL.geometry = on ? a.boots[1] : a.classicBoots[1];
+    hairCap.scale.set(on ? 1.06 : 1, on ? 1.13 : 1, on ? 1.07 : 1);
+    for (const m of shoulderBalls) m.scale.setScalar(on ? 1.1 : 1);
+    applyBuild();
   }
 
   // v7.2: hide or show the whole character. The limbs and shoes live in the scene, not under `root`, so hiding the root alone
@@ -743,6 +788,7 @@ export function createFigure(scene, {
     rigDetail.delete(setDetail); setLod(0); // put every part back so it is freed with the rest
     for (const e of detailSwap) { e.lo?.dispose(); e.ball?.dispose(); e.hi?.dispose(); }
     scene.remove(root, body);
+    if (athletic) for (const g of [athletic.torsoGeo, athletic.classicGeo, ...athletic.boots, ...athletic.classicBoots]) g.dispose(); // the ones not on the figure just now
     for (const g of [root, body]) g.traverse((o) => {
       o.geometry?.dispose();
       for (const mt of [].concat(o.material || [])) if (mt !== _contactMat) { mt.map?.dispose(); mt.dispose(); }
