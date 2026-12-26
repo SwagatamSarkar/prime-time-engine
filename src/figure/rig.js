@@ -709,7 +709,7 @@ export function createFigure(scene, {
   let athletic = null;
   function makeAthletic() {
     const lathe = (pts, n = 20) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
-    const mesh = (geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.castShadow = casts; // only the waist casts: the rest lie on parts that already do soften(m); return m; };
+    const mesh = (geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.castShadow = casts; soften(m); return m; }; // only the waist casts: the rest lie on parts that already do
     const torsoGeo = lathe([[0, 0.1], [0.15, 0.105], [0.145, 0.2], [0.162, 0.3], [0.197, 0.42], [0.21, 0.5], [0.202, 0.57], [0.17, 0.625], [0.085, 0.665], [0, 0.668]]);
     const bootG = () => mergeGeometries([
       new THREE.CapsuleGeometry(0.062, 0.13, 3, 10).rotateX(Math.PI / 2).scale(1, 0.82, 1).translate(0, 0.002, 0.026),
