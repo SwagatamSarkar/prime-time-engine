@@ -126,3 +126,37 @@ test('tied hair: three shapes of their own, kept on Low (v0.18)', () => {
   f.setKit({ hairStyle: 'ponytail' }); assert.equal(nape().filter((c) => c.visible).length, low + 1);
   setCharacterDetail(true);
 });
+
+test('the smooth build is one skinned body that follows the joints, and switches back (v0.20)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, { skin: 0xabcdef });
+  const p = pose(); f.setKit({ sleeves: 'short', legwear: 'shorts' }); f.update(p);
+  const seen = () => { let n = 0; scene.traverse((o) => { let v = o.isMesh && o.visible && o.layers.test(new THREE.Layers()); for (let q = o.parent; q; q = q.parent) if (!q.visible) v = false; if (v) n++; }); return n; };
+  const classic = seen();
+  f.setKit({ build: 'smooth' }); f.update(p); finiteScene(scene);
+  const skinned = f.body.children.find((m) => m.isSkinnedMesh);
+  assert.ok(skinned && skinned.visible);
+  assert.ok(seen() < classic, `${seen()} draws against ${classic}`);
+  const { bones } = skinned.skeleton, at = (i) => new THREE.Vector3().setFromMatrixPosition(bones[i].matrixWorld);
+  assert.ok(bones.every((b) => b.matrixWorld.elements.every(Number.isFinite)));
+  assert.ok(at(2).distanceTo(f.joints.armR.a) < 1e-6 && at(3).distanceTo(f.joints.armR.b) < 1e-6 && at(9).distanceTo(f.joints.legL.b) < 1e-6);
+  f.setMirror(true); f.update(p); assert.ok(at(2).distanceTo(f.joints.armL.a) < 1e-6); // the mesh is not mirrored: its joints swap
+  assert.ok(bones[1].matrixWorld.determinant() > 0);
+  f.setLod(2); f.update(p); finiteScene(scene); f.setLod(0);
+  f.setMirror(false); f.setKit({ build: 'classic' }); f.update(p);
+  assert.equal(skinned.visible, false); assert.equal(seen(), classic);
+  f.setKit({ build: 'smooth' }); f.update(p); assert.equal(skinned.visible, true);
+  f.setKit({ legwear: 'bare' }); const bare = skinned.geometry; f.update(p); finiteScene(scene);
+  f.setKit({ legwear: 'shorts' }); assert.notEqual(skinned.geometry, bare); // a skirt goes over a body with no shorts shape
+  f.dispose(); assert.equal(scene.children.length, 0);
+});
+
+test('the smooth body mesh is closed and its weights add up', async () => {
+  const { smoothGeometry } = await import('../src/figure/body.js');
+  for (const lite of [false, true]) {
+    const g = smoothGeometry('body', lite), idx = g.index.array, edges = new Map();
+    for (let i = 0; i < idx.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = idx[i + a], v = idx[i + b]; const k = u < v ? `${u},${v}` : `${v},${u}`; edges.set(k, (edges.get(k) || 0) + (u < v ? 1 : -1)); }
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, 'every edge is met once from each side');
+    const w = g.attributes.skinWeight;
+    for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5);
+  }
+});

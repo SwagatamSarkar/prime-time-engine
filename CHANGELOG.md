@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.20.0: a smooth body (opt-in), and lettering on left-handers
+- `setKit({ build: 'smooth' })`, a sample for a game to judge: trunk and limbs are one skinned surface with no joins (`figure/body.js`), with slimmer proportions, and a shaped head, hair, hands and shoes. Same pose inputs; hands and feet go to the same targets (the shoulders and hips sit a few centimetres differently). Kit colours, short or long sleeves and legs, wristbands, the chest mark and the shirt back are painted on it; `legwear: 'bare'` draws a body with no shorts shape, for a skirt. The default, `'classic'`, and `'athletic'` are unchanged.
+- **Fix:** the chest mark of a mirrored (left-handed) figure read backwards.
+- The body is meshed in code the first time it is asked for (about 0.35 s on an Apple M2, then shared).
+- **Not verified:** a real phone; long sleeves and long legwear; headwear and beards on the new head; knees can look lumpy in a deep bend.
+
 ## 0.19.2: fixes 0.19.1
 - The `v0.19.1` tag does not parse (a comment swallowed the end of a line in `figure/rig.js`, and it was tagged over a failing test): use 0.19.2.
 
