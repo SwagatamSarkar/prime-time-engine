@@ -1,5 +1,15 @@
 # Changelog (engine)
 
+## 0.21.0: men's and women's builds, clothes in detail, rolling feet, a back light
+All opt-in: a game that passes none of these looks as it did on 0.20.0.
+- **`setKit({ figure: 'man' | 'woman' })`** on the smooth build: broader shoulders and a deeper chest, or narrower shoulders, a waist and wider hips. The joints are the same, so every pose fits both. Default `'any'`, the 0.20 body.
+- **Clothes on the smooth build:** `sleeves: 'none'` (a tank with cut-in armholes) and `'cap'`; `neck: 'polo'` (collar, placket, buttons); `design` 1 to 6 (chest hoop, yoke, slash, pinstripes, fade, colour block); `socks: 'ankle'`; pockets and hem piping on shorts; shaped seams on the woman's top.
+- **Shoes that roll:** `update({ shoeR, shoeL })`, each `{ pitch, yaw }`: heel up over a planted toe, toe up over a planted heel, and a planted foot may point away from the body.
+- **`setBackLight({ color, strength })`**: a coloured rim from behind and above every figure. It never lights the ground.
+- **Fix: replays of the smooth body.** Its bones held only world matrices, so `camera/replayrig.js` recorded nothing for them and a replayed player would have stood still. They are plain nodes under `body` now (10 more a figure), and `figure.bones` lists them.
+- **Faster to build:** the mesher skips empty space; a body takes about 0.35 s here against 0.53 s before, with the same triangles.
+- **Not verified:** a real phone; long sleeves and long legwear on the smooth build close up; cricket, baseball and golf (none asks for any of it).
+
 ## 0.20.0: a smooth body (opt-in), and lettering on left-handers
 - `setKit({ build: 'smooth' })`, a sample for a game to judge: trunk and limbs are one skinned surface with no joins (`figure/body.js`), with slimmer proportions, and a shaped head, hair, hands and shoes. Same pose inputs; hands and feet go to the same targets (the shoulders and hips sit a few centimetres differently). Kit colours, short or long sleeves and legs, wristbands, the chest mark and the shirt back are painted on it; `legwear: 'bare'` draws a body with no shorts shape, for a skirt. The default, `'classic'`, and `'athletic'` are unchanged.
 - **Fix:** the chest mark of a mirrored (left-handed) figure read backwards.

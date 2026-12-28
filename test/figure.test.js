@@ -160,3 +160,20 @@ test('the smooth body mesh is closed and its weights add up', async () => {
     for (let i = 0; i < w.count; i++) assert.ok(Math.abs(w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) - 1) < 1e-5);
   }
 });
+
+test('v0.21: the two builds and their clothes are closed meshes with the same joints; a replay moves the smooth body', async () => {
+  const { smoothGeometry, bodyPart } = await import('../src/figure/body.js'), { collectNodes, frameSize, capture, apply } = await import('../src/camera/replayrig.js');
+  for (const part of [bodyPart('man', false, false), bodyPart('woman', true, true), bodyPart('woman', true, false)]) {
+    const g = smoothGeometry(part, true), idx = g.index.array, edges = new Map();
+    for (let i = 0; i < idx.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = idx[i + a], v = idx[i + b]; const k = u < v ? `${u},${v}` : `${v},${u}`; edges.set(k, (edges.get(k) || 0) + (u < v ? 1 : -1)); }
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, part);
+  }
+  const width = (part, y) => { const p = smoothGeometry(part, true).attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.03 && Math.abs(p.getX(i)) < 0.19) w = Math.max(w, Math.abs(p.getX(i))); return w; };
+  assert.ok(width('man', 0.24) > width('womanSkirtTank', 0.24) + 0.015, 'a waist');
+  const scene = new THREE.Scene(), f = createFigure(scene, {}); f.setKit({ build: 'smooth', figure: 'woman', sleeves: 'none', legwear: 'bare', design: 3, neck: 'scoop', socks: 'ankle' });
+  const p = pose(); f.update(p); const nodes = collectNodes([scene]), a = new Float32Array(frameSize(nodes)); capture(nodes, a);
+  const hand = () => { scene.updateMatrixWorld(true); return new THREE.Vector3().setFromMatrixPosition(f.bones[3].matrixWorld); }, was = hand();
+  f.root.position.x = 2; f.update({ ...p, shoeR: { pitch: 0.6, yaw: 0.3 }, shoeL: { pitch: -0.3, yaw: 0 } }); finiteScene(scene); assert.ok(hand().distanceTo(was) > 1.5);
+  apply(nodes, a); assert.ok(hand().distanceTo(was) < 1e-4, 'the recorded pose comes back');
+  f.dispose();
+});
