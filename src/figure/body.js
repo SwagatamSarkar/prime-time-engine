@@ -32,7 +32,12 @@ export function meshField(f, lo, hi, h) {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1);
   const [nx, ny, nz] = n, v = new Float32Array(nx * ny * nz);
   const at = (i, j, k) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  // most of the box is far from the surface: a block of 4 x 4 x 4 samples whose middle is further off than its corners can matter takes the middle's value
+  const S = 4, far = h * S * 0.87 * 1.6 + 0.03;
+  for (let c = 0; c < nz; c += S) for (let b = 0; b < ny; b += S) for (let a = 0; a < nx; a += S) {
+    const mid = f(lo[0] + (a + 1.5) * h, lo[1] + (b + 1.5) * h, lo[2] + (c + 1.5) * h), skip = Math.abs(mid) > far;
+    for (let k = c; k < Math.min(nz, c + S); k++) for (let j = b; j < Math.min(ny, b + S); j++) for (let i = a; i < Math.min(nx, a + S); i++) v[at(i, j, k)] = skip ? mid : f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  }
   const cell = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [];
   const e = h * 0.5;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -76,32 +81,44 @@ export const BIND = {
 const SLEEVE = 0.19, HEM = 0.27, WAIST = 0.085;
 const along = (o, d, t) => [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
 
-/** `skirt`: no shorts and narrower hips, so nothing stands out past a skirt the game puts on. */
-function bodyFields(skirt = false) {
-  const core = blend(0.045,
-    ell([0, 0.01, -0.006], [skirt ? 0.124 : 0.14, 0.105, 0.102]),                       // pelvis
-    flat(cone([0, 0.04, 0], [0, 0.25, 0], 0.155, 0.155), 0.7),           // waist
-    flat(cone([0, 0.3, 0], [0, 0.46, 0], 0.147, 0.166), 0.69),           // ribs and chest
-    cone([-0.158, 0.555, -0.008], [0.158, 0.555, -0.008], 0.072, 0.072), // shoulder girdle
-    cone([0, 0.655, -0.014], [-0.12, 0.585, -0.014], 0.042, 0.04), cone([0, 0.655, -0.014], [0.12, 0.585, -0.014], 0.042, 0.04),
-  );
-  const neck = cone([0, 0.58, -0.008], [0, 0.755, 0.004], 0.064, 0.054);
+/**
+ * The three builds. `any` is the figure as it was in v0.20. `man`: broader shoulders and chest, a deeper rib cage, heavier arms and calves.
+ * `woman`: narrower shoulders and rib cage, a defined waist, wider hips, slimmer arms and neck. The joints are the same, so every pose fits all three.
+ */
+const FIG = {
+  any:   { pelvis: [0.14, 0.105, 0.102], skirtPelvis: 0.124, waist: [0.155, 0.155, 0.7], ribs: [0.147, 0.166, 0.69], girdle: [0.158, 0.072], trap: [0.042, 0.04], neck: [0.064, 0.054], arm: 1, delt: 1, thigh: 1, calf: 1, glute: 1, chest: null },
+  man:   { pelvis: [0.143, 0.105, 0.104], skirtPelvis: 0.13, waist: [0.156, 0.158, 0.7], ribs: [0.158, 0.183, 0.7], girdle: [0.17, 0.079], trap: [0.05, 0.046], neck: [0.071, 0.061], arm: 1.13, delt: 1.12, thigh: 1.04, calf: 1.1, glute: 1, chest: { at: [0.072, 0.462, 0.072], r: [0.088, 0.062, 0.05] } },
+  woman: { pelvis: [0.15, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.142, 0.122, 0.72], ribs: [0.123, 0.142, 0.72], girdle: [0.142, 0.06], trap: [0.034, 0.032], neck: [0.053, 0.046], arm: 0.85, delt: 0.86, thigh: 1, calf: 0.93, glute: 1.08, chest: { at: [0.062, 0.415, 0.066], r: [0.066, 0.064, 0.056] } },
+};
+/** `skirt`: no shorts and narrower hips, so nothing stands out past a skirt the game puts on. `tank`: no sleeve standing off the arm. */
+function bodyFields(skirt = false, fig = 'any', tank = false) {
+  const D = FIG[fig];
+  const parts = [
+    ell([0, 0.01, -0.006], [skirt ? D.skirtPelvis : D.pelvis[0], D.pelvis[1], D.pelvis[2]]),                       // pelvis
+    flat(cone([0, 0.04, 0], [0, 0.25, 0], D.waist[0], D.waist[1]), D.waist[2]),           // waist
+    flat(cone([0, 0.3, 0], [0, 0.46, 0], D.ribs[0], D.ribs[1]), D.ribs[2]),           // ribs and chest
+    cone([-D.girdle[0], 0.555, -0.008], [D.girdle[0], 0.555, -0.008], D.girdle[1], D.girdle[1]), // shoulder girdle
+    cone([0, 0.655, -0.014], [-0.12, 0.585, -0.014], ...D.trap), cone([0, 0.655, -0.014], [0.12, 0.585, -0.014], ...D.trap),
+  ];
+  if (D.chest) for (const s of [-1, 1]) parts.push(ell([s * D.chest.at[0], D.chest.at[1], D.chest.at[2]], D.chest.r));
+  const core = blend(0.045, ...parts);
+  const neck = cone([0, 0.58, -0.008], [0, 0.755, 0.004], ...D.neck);
   const trunk = blend(0.025, core, neck);
   const arm = (s) => {
-    const d = BIND.armDir(s), S = [s * BIND.shoulder, BIND.shoulderY, 0], E = along(S, d, BIND.upperArm), H = along(E, d, BIND.foreArm);
+    const d = BIND.armDir(s), S = [s * BIND.shoulder, BIND.shoulderY, 0], E = along(S, d, BIND.upperArm), H = along(E, d, BIND.foreArm), a = D.arm, q = D.delt;
     const flesh = blend(0.028,
-      cone(S, E, 0.066, 0.043), ell(along(S, d, 0.045), [0.068, 0.072, 0.068]), cone(along(S, d, 0.12), along(S, d, 0.24), 0.053, 0.045),
-      cone(E, H, 0.047, 0.031), cone(along(E, d, 0.05), along(E, d, 0.15), 0.054, 0.043));
-    const tube = cone(along(S, d, -0.01), along(S, d, SLEEVE), 0.076, 0.061);
+      cone(S, E, 0.066 * a, 0.043 * a), ell(along(S, d, 0.045), [0.068 * q, 0.072 * q, 0.068 * q]), cone(along(S, d, 0.12), along(S, d, 0.24), 0.053 * a, 0.045 * a),
+      cone(E, H, 0.047 * a, 0.031 * (0.5 + 0.5 * a)), cone(along(E, d, 0.05), along(E, d, 0.15), 0.054 * a, 0.043 * a));
+    const tube = cone(along(S, d, -0.01), along(S, d, SLEEVE), 0.076 * (0.35 + 0.65 * a), 0.061 * (0.2 + 0.8 * a));
     const sleeve = (x, y, z) => Math.max(tube(x, y, z), (x - S[0]) * d[0] + (y - S[1]) * d[1] - SLEEVE);
-    return { f: (x, y, z) => Math.min(flesh(x, y, z), sleeve(x, y, z)), s: (x, y, z) => (x - S[0]) * d[0] + (y - S[1]) * d[1] };
+    return { f: tank ? flesh : (x, y, z) => Math.min(flesh(x, y, z), sleeve(x, y, z)), s: (x, y, z) => (x - S[0]) * d[0] + (y - S[1]) * d[1] };
   };
   const leg = (s) => {
-    const x0 = s * BIND.hip;
+    const x0 = s * BIND.hip, t = D.thigh, c = D.calf, g = D.glute;
     const flesh = blend(0.03,
-      cone([x0, -0.01, -0.004], [x0, -0.46, 0], 0.083, 0.052), cone([x0, -0.09, 0.012], [x0, -0.32, 0.012], 0.068, 0.048),
-      ell([s * 0.072, -0.012, -0.038], [0.072, 0.092, 0.068]),
-      cone([x0, -0.46, 0], [x0, -0.92, 0], 0.054, 0.035), ell([x0, -0.585, -0.016], [0.056, 0.115, 0.058]));
+      cone([x0, -0.01, -0.004], [x0, -0.46, 0], 0.083 * t, 0.052 * (0.5 + 0.5 * c)), cone([x0, -0.09, 0.012], [x0, -0.32, 0.012], 0.068 * t, 0.048 * t),
+      ell([s * 0.072, -0.012, -0.038], [0.072 * g, 0.092 * g, 0.068 * g]),
+      cone([x0, -0.46, 0], [x0, -0.92, 0], 0.054 * (0.5 + 0.5 * c), 0.035 * (0.5 + 0.5 * c)), ell([x0, -0.585, -0.016], [0.056 * c, 0.115, 0.058 * c]));
     const tube = cone([x0 * 0.86, 0.02, -0.004], [x0 * 1.04, -HEM, 0], 0.087, 0.078);
     const shorts = (x, y, z) => Math.max(tube(x, y, z), -HEM - y);
     return skirt ? flesh : (x, y, z) => Math.min(flesh(x, y, z), shorts(x, y, z));
@@ -113,8 +130,8 @@ function bodyFields(skirt = false) {
 export const BONES = ['pelvis', 'chest', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'thighL', 'shinL'];
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
-function makeBody(h, skirt) {
-  const F = bodyFields(skirt);
+function makeBody(h, skirt, fig = 'any', tank = false) {
+  const F = bodyFields(skirt, fig, tank);
   // left and right never blend into each other, only into the trunk
   const whole = (x, y, z) => {
     const c = F.trunk(x, y, z);
@@ -142,8 +159,11 @@ function makeBody(h, skirt) {
     const best = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = best.reduce((t, b) => t + w[b], 0) || 1;
     best.forEach((b, k) => { skinI[i * 4 + k] = b; skinW[i * 4 + k] = w[b] / sum; });
     // what the kit is painted from: along the arm, the trunk's shirt field (below zero is shirt), height for shorts and socks, arm or not
-    const neckline = Math.min(y - 0.628 + z * 0.22, 0.084 - Math.hypot(x, z + 0.006));
-    paint.set([isArm ? s : -0.2, isArm ? -0.1 : Math.max(WAIST - y, neckline), isArm ? 1 : y, isArm ? 1 : 0], i * 4);
+    let neckline = Math.min(y - 0.628 + z * 0.22, 0.084 - Math.hypot(x, z + 0.006));
+    if (fig === 'woman') neckline = Math.max(y - 0.6, z > 0 ? y - (0.532 + 5.2 * x * x) : y - (0.592 + 1.5 * x * x));   // a scoop in front, higher at the back
+    if (tank && y > 0.3) neckline = Math.max(neckline, Math.abs(x) - (z > -0.01 ? 0.112 : 0.088) - 0.62 * Math.max(0, 0.54 - y) - (z > -0.01 ? 0 : 1.1 * Math.max(0, 0.5 - y)));   // armholes, cut in at the shoulder blades
+    // under a tank the round of the shoulder is bare, so the arm's paint starts before the trunk's ends
+    paint.set([isArm ? (tank ? s + 1 : s) : -0.2, isArm ? -0.1 : Math.max(WAIST - y, neckline), isArm ? 1 : y, isArm ? 1 : 0], i * 4);
     // baked shade where the body closes on itself (armpits, under the chin, between the legs)
     let occ = 0;
     for (const [r, k] of [[0.025, 0.6], [0.06, 0.4]]) occ += k * clamp01(1 - whole(x + N.getX(i) * r, y + N.getY(i) * r, z + N.getZ(i) * r) / r);
@@ -185,12 +205,15 @@ const shoeField = () => {
   return (x, y, z) => Math.min(Math.max(upper(x, y, z), -0.045 - y), slab(x, y, z));
 };
 
+/** The name of a body: `fig` 'man', 'woman' or 'any', in a skirt (no shorts shape) or not, sleeveless or not. */
+export const bodyPart = (fig, skirt, tank) => (fig === 'any' ? (skirt ? 'skirtBody' : 'body') : `${fig}${skirt ? 'Skirt' : ''}${tank ? 'Tank' : ''}`);
 const cache = new Map();
 const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key).clone(); };
 /** Geometry for one part. `lite` is the coarser mesh a lite or minimal figure draws. */
 export const smoothGeometry = (part, lite = false) => cached(`${part}${lite ? '-lite' : ''}`, () => ({
   body: () => makeBody(lite ? 0.033 : 0.019, false),
   skirtBody: () => makeBody(lite ? 0.033 : 0.019, true),
+  ...Object.fromEntries(['man', 'woman'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
   head: () => meshField(headField(), [-0.14, -0.14, -0.15], [0.14, 0.15, 0.15], lite ? 0.019 : 0.013),
   hair: () => meshField(hairField(), [-0.15, -0.11, -0.16], [0.15, 0.17, 0.15], lite ? 0.019 : 0.013),
   hand: () => meshField(handField(), [-0.07, -0.06, -0.045], [0.075, 0.13, 0.085], lite ? 0.013 : 0.009),
@@ -212,25 +235,50 @@ export function paintBody(mat, u, light) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vPaint; varying float vShade; varying vec3 vBind; varying vec3 vBindN;
-        uniform vec3 uShirt, uPants, uSkin, uTrim; uniform float uSleeve, uHem, uBand, uSkirt, uHasBack, uHasMark; uniform sampler2D uBack, uMark;`)
+        uniform vec3 uShirt, uPants, uSkin, uTrim; uniform float uSleeve, uHem, uBand, uSkirt, uHasBack, uHasMark, uDesign, uNeck, uSock, uSeams; uniform sampler2D uBack, uMark;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
+          float armS = vPaint.x > 0.8 ? vPaint.x - 1.0 : vPaint.x;
           float shirtF = vPaint.w > 0.5 ? vPaint.x - uSleeve : vPaint.y;
           float legY = vPaint.z;
           float shortsF = max(legY - ${WAIST.toFixed(3)}, -uHem - legY);
           vec3 c = uSkin;
-          if (uBand > 0.5 && vPaint.w > 0.5 && vPaint.x > 0.67 && vPaint.x < 0.715) c = uTrim;   // wristbands
-          if (legY < -0.775) c = vec3(0.86);
+          if (uBand > 0.5 && vPaint.w > 0.5 && (armS > 0.655 && armS < 0.715)) c = abs(armS - 0.685) < 0.006 ? uTrim * 0.72 : uTrim;   // wristbands
+          if (legY < uSock) c = uDesign > 0.5 && abs(legY - uSock + 0.026) < 0.0065 ? uTrim : vec3(0.86);
           if (shortsF < 0.0) {
             c = uPants;
             if (legY > 0.052) c = uPants * 0.78;                                             // waistband
             else if (abs(vBind.z) < 0.014 && abs(vBind.x) > 0.15) c = uTrim;                 // side stripe
+            if (uDesign > 0.5 && legY < 0.05) {
+              if (legY < -uHem + 0.012) c = mix(uPants, uTrim, 0.75);                         // piping at the hem
+              else if (vBind.z > 0.0 && abs(abs(vBind.x) - 0.118 - (0.04 + legY) * 0.35) < 0.004 && legY > -0.12) c = uPants * 0.6;   // pocket
+            }
           }
           if (uSkirt > 0.5 && vPaint.w < 0.5 && legY > -0.03 && legY < ${(WAIST + 0.02).toFixed(3)}) c = uShirt;   // the top reaches the skirt
           if (shirtF < 0.0) {
             c = uShirt;
-            if (vPaint.w > 0.5 ? shirtF > -0.022 : (shirtF > -0.013 && vBind.y > 0.5)) c = uTrim;   // cuff and collar
-            else if (vPaint.w < 0.5 && abs(vBind.z + 0.004) < 0.017 && abs(vBind.x) > 0.1 && vBind.y < 0.42) c = uTrim; // side panel
+            float bx = vBind.x, by = vBind.y, bf = step(0.0, vBind.z), body = step(vPaint.w, 0.5);
+            // the shirt's design: 1 chest hoop, 2 yoke, 3 slash, 4 pinstripes, 5 fade to the trim, 6 colour block
+            vec3 deep = mix(uShirt * 0.62, uTrim, 0.35);
+            if (uDesign > 0.5 && body > 0.5) {
+              if (uDesign < 1.5) { if (abs(by - 0.335) < 0.026) c = uTrim; else if (abs(by - 0.335) < 0.038) c = uShirt * 0.7; }
+              else if (uDesign < 2.5) { if (by > 0.5 + 0.35 * abs(bx)) c = deep; }
+              else if (uDesign < 3.5) { float d = by - 0.3 - bx * 0.95; if (abs(d) < 0.03) c = uTrim; else if (abs(d + 0.052) < 0.009) c = uTrim; }
+              else if (uDesign < 4.5) { if (abs(fract(bx * 26.0) - 0.5) < 0.09) c = mix(uShirt, uTrim, 0.55); }
+              else if (uDesign < 5.5) c = mix(uTrim, uShirt, smoothstep(0.1, 0.36, by));
+              else if (by < 0.27 + 0.5 * abs(bx)) c = deep;
+            }
+            if (uDesign > 1.5 && uDesign < 2.5 && body < 0.5) c = deep;                         // the yoke runs on over the sleeves
+            if (uSeams > 0.5 && body > 0.5 && by > 0.1) {                                       // shaped seams from armhole to waist, and one at the waist
+              float line = 0.062 + 0.052 * smoothstep(0.24, 0.5, by) * smoothstep(0.6, 0.4, by);
+              if (abs(abs(bx) - line) < 0.0032) c *= 0.74;
+            }
+            if (uNeck > 0.5 && body > 0.5 && bf > 0.5) {                                        // a polo's placket and its buttons
+              if (abs(bx) < 0.017 && by > 0.505) c = mix(uShirt, uTrim, 0.8);
+              if (length(vec2(bx, by - 0.53)) < 0.0055 || length(vec2(bx, by - 0.57)) < 0.0055) c = vec3(0.95);
+            }
+            if (vPaint.w > 0.5 ? shirtF > -0.022 : (shirtF > (uNeck > 0.5 ? -0.03 : -0.013) && vBind.y > 0.3)) c = uTrim;   // cuff, collar and armhole
+            else if (vPaint.w < 0.5 && uSeams < 0.5 && abs(vBind.z + 0.004) < 0.017 && abs(vBind.x) > 0.1 && vBind.y < 0.42) c = uTrim; // side panel
             if (uHasMark > 0.5 && vBindN.z > 0.3 && abs(vBind.x) < 0.11 && abs(vBind.y - 0.44) < 0.032) {
               vec4 t = texture2D(uMark, vec2(vBind.x / 0.22 + 0.5, (vBind.y - 0.408) / 0.064)); c = mix(c, t.rgb, t.a);
             }
@@ -242,7 +290,7 @@ export function paintBody(mat, u, light) {
         }`);
     light(sh);
   };
-  mat.customProgramCacheKey = () => 'smooth-body';
+  mat.customProgramCacheKey = () => 'smooth-body-2';
   return mat;
 }
 

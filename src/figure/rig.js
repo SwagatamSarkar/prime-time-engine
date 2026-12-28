@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { finite, headLookAngles, stepHead } from '../core/safe.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stubbleColor } from './color.js';
-import { BIND, BONES, paintBody, paintShoe, smoothGeometry } from './body.js';
+import { BIND, BONES, bodyPart, paintBody, paintShoe, smoothGeometry } from './body.js';
 
 // v7.1: every character registers a detail switch so the quality tier can change them all at once.
 let characterDetail = true;
@@ -73,13 +73,21 @@ function contactMat() { // a radial dark fade shared by every figure
 // terminator (a half-Lambert, WRAP = 0.3), so the shadowed side of a body, limb or shirt is not flat and dark. `softLit` below gives
 // every other figure material the same treatment, so kit, hair and boots match.
 const WRAP = 0.3;
+// v0.21 back light: a second, coloured rim from behind and above the figure as the camera sees it, shared by every figure. Off (strength 0) unless a game asks.
+const backLight = { uBackLight: { value: new THREE.Color(0, 0, 0) } };
+/** `setBackLight({ color, strength })`: a warm light behind the players, as on a TV court. It lights figures only, never the ground. */
+export function setBackLight({ color = 0xffd9a8, strength = 0 } = {}) { backLight.uBackLight.value.set(color).multiplyScalar(Math.max(0, strength)); }
 const softShader = (strength) => (sh) => {
+    sh.uniforms.uBackLight = backLight.uBackLight;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBackLight;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_lambert_pars_fragment>',
       THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
         `float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + ${WRAP.toFixed(2)} ) / ${(1 + WRAP).toFixed(2)} );`));
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
       `float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.5);
        outgoingLight += vec3(1.0, 0.93, 0.82) * rimF * ${strength.toFixed(2)};
+       vec3 backN = normalize(vNormal);
+       outgoingLight += uBackLight * (0.35 + 0.65 * diffuseColor.rgb) * pow(1.0 - clamp(dot(backN, normalize(vViewPosition)), 0.0, 1.0), 1.7) * smoothstep(-0.15, 0.85, dot(backN, vec3(0.32, 0.8, -0.5)));
        #include <opaque_fragment>`);
 };
 function addRim(mat, strength = 0.22) {
@@ -543,10 +551,13 @@ export function createFigure(scene, {
     m.scale.set(1, Math.max(len, 1e-4), 1);
   }
 
-  function solveLeg(side, footWorld, poleWorld) {
+  // `turn` (v0.21, optional): { pitch, yaw } of the shoe against the figure, in radians. Pitch above zero lifts the heel over a planted toe, below zero
+  // lifts the toe over a planted heel; the ankle rises with it, so the shoe rolls on the ground and never goes through it.
+  function solveLeg(side, footWorld, poleWorld, turn = null) {
     const Hh = tmp.S.copy(hipLocal[side]);
     hips.localToWorld(Hh);
-    const ankle = tmp.T.copy(footWorld).setY(footWorld.y + 0.07);
+    const fp = turn ? finite(turn.pitch) : 0, fy = turn ? finite(turn.yaw) : 0, rise = (fp > 0 ? 0.15 : 0.06) * Math.sin(Math.abs(fp)) * heightNow;
+    const ankle = tmp.T.copy(footWorld).setY(footWorld.y + 0.07 + rise);
     solveTwoBone(Hh, ankle, L.thigh, L.shin, poleWorld, tmp.E, tmp.H);
     { const j = joints['leg' + side]; j.a.copy(Hh); j.b.copy(tmp.E); j.c.copy(tmp.H); }
     placeLimb(parts['thigh' + side], Hh, tmp.E);
@@ -558,10 +569,12 @@ export function createFigure(scene, {
       placeStripe(stripes['shin' + side], tmp.E, tmp.H, side, 0.082, parts['shin' + side].userData.g || 1);
     }
     const shoe = side === 'R' ? shoeR : shoeL;
-    shoe.position.set(tmp.H.x, Math.max(0.035, footWorld.y + 0.035), tmp.H.z);
+    shoe.position.set(tmp.H.x, Math.max(0.035, footWorld.y + 0.035 + rise * 0.72), tmp.H.z);
     shoe.quaternion.copy(root.quaternion);
+    if (fp || fy) shoe.quaternion.multiply(_shoeQ.setFromEuler(_shoeE.set(fp, fy, 0, 'YXZ')));
   }
 
+  const _shoeQ = new THREE.Quaternion(), _shoeE = new THREE.Euler();
   const wp = { handR: new THREE.Vector3(), handL: new THREE.Vector3(), footR: new THREE.Vector3(), footL: new THREE.Vector3(), pole: new THREE.Vector3() };
 
   // pose fields (all in root-local space): hipsY, hipsX, yaw, pitch, roll,
@@ -644,9 +657,9 @@ export function createFigure(scene, {
     // Knees point the way the figure faces (+z local), slightly outward.
     root.getWorldQuaternion(tmp.Q);
     wp.pole.set(-0.15, 0.1, 1).transformDirection(root.matrixWorld);
-    solveLeg('R', wp.footR, wp.pole);
+    solveLeg('R', wp.footR, wp.pole, pose.shoeR);
     wp.pole.set(0.15, 0.1, 1).transformDirection(root.matrixWorld);
-    solveLeg('L', wp.footL, wp.pole);
+    solveLeg('L', wp.footL, wp.pole, pose.shoeL);
     if (smooth?.on) poseSmooth();
   }
 
@@ -676,12 +689,14 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks } = {}) {
+    if (figure !== undefined) figKind = figure === 'man' || figure === 'woman' ? figure : 'any';
+    if (nk !== undefined) neckKind = nk; if (design !== undefined) designNow = Number(design) || 0; if (socks !== undefined) sockTop = socks === 'ankle' ? -0.845 : -0.775;
     if (hands !== undefined) setHands(hands);
     if (legwear !== undefined) { legKind = legwear; setLegwear(legwear); }
     if (sleeves !== undefined) { sleeveKind = sleeves === true ? 'long' : sleeves || 'plain'; setSleeves(sleeves); }
     if (build !== undefined) buildKind = build === 'athletic' || build === 'smooth' ? build : 'classic';
-    if (build !== undefined || legwear !== undefined || sleeves !== undefined) dressBuild();
+    if (build !== undefined || legwear !== undefined || sleeves !== undefined || figure !== undefined || nk !== undefined || design !== undefined || socks !== undefined) dressBuild();
     if (shirtTrim !== undefined) { for (const m of hoopBits) m.visible = shirtTrim !== 'plain'; hemY = shirtTrim === 'plain' ? 0.11 : 0.14; hemLong = shirtTrim === 'plain' ? 1.4 : 1; hem.scale.set(1.1, hemLong, shirtTrim === 'plain' ? 0.84 : 0.74); }
     if (wristbands !== undefined) { bandsOn = !!wristbands; for (const m of wrists) m.visible = !!wristbands && sleeves !== 'long'; }
     if (smooth?.on) smooth.uniforms.uBand.value = bandsOn && sleeveKind !== 'long' ? 1 : 0;
@@ -734,21 +749,22 @@ export function createFigure(scene, {
     const jaw = mesh(new THREE.SphereGeometry(0.092, 14, 10).scale(1, 0.82, 1.04).translate(0, -0.045, 0.018), matSkin); head.add(jaw);
     return { shirtOpen, pantsOpen, shorts, sleeves, waist, jaw, torsoGeo, classicGeo: chest.geometry, boots: [bootG(), bootG()], classicBoots: [shoeR.geometry, shoeL.geometry] };
   }
+  let figKind = 'any', neckKind = 'crew', designNow = 0, sockTop = -0.775; // v0.21, the smooth build only
   let buildKind = 'classic', sleeveKind = 'long', legKind = 'long', bandsOn = false;
   // build 'smooth': one skinned surface for trunk and limbs (figure/body.js), posed from the same joints; shaped head, hair, hands and shoes.
   let smooth = null;
   function makeSmooth() {
     const uniforms = {
       uShirt: { value: matShirt.color }, uPants: { value: matPants.color }, uSkin: { value: matSkin.color }, uTrim: { value: matTrim.color },
-      uSleeve: { value: 0.19 }, uHem: { value: 0.27 }, uBand: { value: 0 }, uSkirt: { value: 0 }, uHasBack: { value: number != null ? 1 : 0 }, uHasMark: { value: sponsorText ? 1 : 0 },
+      uSleeve: { value: 0.19 }, uHem: { value: 0.27 }, uBand: { value: 0 }, uSkirt: { value: 0 }, uHasBack: { value: number != null ? 1 : 0 }, uHasMark: { value: sponsorText ? 1 : 0 }, uDesign: { value: 0 }, uNeck: { value: 0 }, uSock: { value: -0.775 }, uSeams: { value: 0 },
       uBack: { value: backTex }, uMark: { value: spTex },
     };
     const mat = paintBody(new THREE.MeshLambertMaterial(), uniforms, softShader(0.16));
     mat.userData.soft = true;
-    const geo = smoothGeometry('body');
+    const shape = shapeNow(), geo = smoothGeometry(shape);   // the body asked for, so no other is meshed first
     const mesh = new THREE.SkinnedMesh(geo, mat);
     mesh.castShadow = true; mesh.frustumCulled = false;
-    const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
+    const bones = BONES.map(() => { return new THREE.Bone(); });   // each holds a plain position, turn and scale, so a replay can record and restore it like any other node
     // each bone's bind pose: the trunk at the origin, a limb at its joint with its local -y down the limb
     const down = new THREE.Vector3(0, -1, 0);
     const binds = BONES.map((name) => {
@@ -761,9 +777,9 @@ export function createFigure(scene, {
       return { q, m: m.compose(p, q, new THREE.Vector3(1, 1, 1)) };
     });
     mesh.bind(new THREE.Skeleton(bones, binds.map((b) => b.m.clone().invert())), new THREE.Matrix4());
-    body.add(mesh);
+    body.add(mesh, ...bones);
     const swapOf = (m, part) => { const e = { m, hi: m.geometry, lo: null, mkLo: () => smoothGeometry(part, true) }; detailSwap.push(e); if (lodNow >= 1) { e.lo = e.mkLo(); m.geometry = e.lo; } return e; };
-    const bodySwap = swapOf(mesh, 'body');
+    const bodySwap = swapOf(mesh, shape);
     const skull2 = new THREE.Mesh(smoothGeometry('head'), matSkin); skull2.castShadow = true; head.add(skull2); swapOf(skull2, 'head'); addRim(matSkin, 0.14);
     const hairTop = new THREE.Mesh(smoothGeometry('hair'), matHairCap); addRim(matHairCap, 0.1); head.add(hairTop); swapOf(hairTop, 'hair');
     const shoeMat = paintShoe(new THREE.MeshLambertMaterial({ color: matShoe.color }), uniforms, softShader(0.1));
@@ -772,17 +788,19 @@ export function createFigure(scene, {
     const shoes = [shoeR, shoeL].map(() => smoothGeometry('shoe'));
     lodShadow.push(mesh, skull2);
     if (lodNow >= 2) { mesh.castShadow = false; skull2.castShadow = false; }
-    return { uniforms, mesh, bodySwap, bodies: { body: bodySwap.hi }, shape: 'body', bones, binds, skull: skull2, hairTop, shoeMat, hands, shoes, on: false, was: null };
+    return { uniforms, mesh, bodySwap, bodies: { [shape]: bodySwap.hi }, shape, bones, binds, skull: skull2, hairTop, shoeMat, hands, shoes, on: false, was: null };
   }
+  const shapeNow = () => bodyPart(figKind, legKind === 'bare', sleeveKind === 'none');
   function dressSmooth(on) {
     if (on && !smooth) smooth = makeSmooth();
     if (!smooth) return;
     const sm = smooth;
-    sm.uniforms.uSleeve.value = sleeveKind === 'long' ? 0.68 : 0.19;
+    sm.uniforms.uSleeve.value = sleeveKind === 'long' ? 0.68 : sleeveKind === 'none' ? -1 : sleeveKind === 'cap' ? 0.105 : 0.19;
+    sm.uniforms.uDesign.value = designNow; sm.uniforms.uNeck.value = neckKind === 'polo' ? 1 : 0; sm.uniforms.uSock.value = sockTop; sm.uniforms.uSeams.value = figKind === 'woman' ? 1 : 0;
     sm.uniforms.uHem.value = legKind === 'long' ? 0.86 : 0.27;
     sm.uniforms.uBand.value = bandsOn && sleeveKind !== 'long' ? 1 : 0;
     // bare legs mean a skirt or a dress: a body with no shorts shape under it
-    const shape = legKind === 'bare' ? 'skirtBody' : 'body';
+    const shape = shapeNow();
     sm.uniforms.uSkirt.value = legKind === 'bare' ? 1 : 0;
     if (shape !== sm.shape) {
       const e = sm.bodySwap;
@@ -817,7 +835,7 @@ export function createFigure(scene, {
     });
     applyBuild();
   }
-  const _bm = new THREE.Matrix4(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3(), _bsc = new THREE.Vector3();
+  const _bm = new THREE.Matrix4();
   const _qt = new THREE.Quaternion(), _qu = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qd = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _bd = new THREE.Vector3(), _bn = new THREE.Vector3();
   /** Point the skinned body's bones at the joints the IK just solved. */
   function poseSmooth() {
@@ -825,8 +843,8 @@ export function createFigure(scene, {
     // the trunk's bones follow hips and torso, without the mirror (the mesh is the same on both sides; left and right joints swap instead)
     const trunk = (i, node, quat) => {
       _bm.copy(node.matrixWorld).multiply(_bt.makeScale(mirrorNow * g, 1, g));
-      sm.bones[i].matrixWorld.copy(_bm);
-      _bm.decompose(_bp, quat, _bs);
+      const b = sm.bones[i]; b.matrixWorld.copy(_bm);
+      _bm.decompose(b.position, b.quaternion, b.scale); quat.copy(b.quaternion);
     };
     trunk(0, hips, _qh); trunk(1, torso, _qt);
     const limb2 = (i, a, b, parentDelta, out) => {
@@ -837,7 +855,7 @@ export function createFigure(scene, {
       out.copy(_qd);
       _qd.multiply(bind);
       const bindLen = i === 2 || i === 4 ? BIND.upperArm : i === 3 || i === 5 ? BIND.foreArm : i === 6 || i === 8 ? BIND.thigh : BIND.shin;
-      sm.bones[i].matrixWorld.compose(a, _qd, _bsc.set(g * h, len / bindLen, g * h));
+      const o = sm.bones[i]; o.position.copy(a); o.quaternion.copy(_qd); o.scale.set(g * h, len / bindLen, g * h); o.matrixWorld.compose(o.position, o.quaternion, o.scale);
     };
     for (const [s, i] of [['R', 2], ['L', 4]]) {
       const j = joints['arm' + (flip ? (s === 'R' ? 'L' : 'R') : s)];
@@ -922,5 +940,5 @@ export function createFigure(scene, {
     });
   }
 
-  return { dispose, body, root, hips, torso, head, update, setKit, setMirror, get mirrored() { return mirrorNow < 0; }, setFace, get face() { return faceNow; }, setVisible, setLod, get lod() { return lodNow; }, lengths: L, joints };
+  return { get bones() { return smooth?.on ? smooth.bones : null; }, dispose, body, root, hips, torso, head, update, setKit, setMirror, get mirrored() { return mirrorNow < 0; }, setFace, get face() { return faceNow; }, setVisible, setLod, get lod() { return lodNow; }, lengths: L, joints };
 }
