@@ -1,5 +1,14 @@
 # Changelog (engine)
 
+## 0.23.0: shared motion, baseball props, and a pose that can aim an elbow or a knee
+For baseball's figure sample. Everything is new or opt-in: a game that uses none of it looks as it did on 0.22.0.
+- **`figure/gait.js`** (from tennis): `makeGait`, `stepGait`, `cadence`. A planted foot stays put until it is picked up again.
+- **`figure/motion.js`**: `makeCarry` (a change of pose carries momentum, from tennis), `makeBlender` (a timed cross-fade) and `makeTurnEase` (limits how fast a figure spins), the last two from cricket.
+- **`figure/props.js`**: `buildBat`, `buildHelmet`, `buildGlove`, `buildMitt` and `wearOnHand`.
+- **`update({ elbowR, elbowL, kneeR, kneeL })`**: the way an elbow (torso space) or a knee (figure space) points, for poses the default cannot draw, such as a cocked throwing arm.
+- **`setKit({ capColor })`**: a cap of its own colour; without it the crown is the shirt's.
+- **Not verified:** a real phone or GPU; tennis and golf on this version (they stay pinned to 0.22.0); the mitt in a game (nothing wears it yet).
+
 ## 0.22.0: a sculpted face, and a loose fit (polo and trousers)
 For golf, whose camera comes close to one player.
 - **`setKit({ face: 'sculpted' })`** on the smooth build: a head with eye sockets, a bridge and nostrils, cheekbones, lips, a chin and shaped ears. The eyes, lids, brows, lips and sideburns are painted on its surface in the shader, so nothing floats off the head. Expressions ease from one to the next (a grin and a roar show teeth), and the eyes blink. `figure: 'woman'` has its own head and lashes. The cap is shaped to the head, with a curved peak. `eyes` sets the iris colour. Fewer draws than the old face, and it stays on when character detail is off (Low). Default `'classic'`.
