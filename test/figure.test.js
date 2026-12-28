@@ -177,3 +177,40 @@ test('v0.21: the two builds and their clothes are closed meshes with the same jo
   apply(nodes, a); assert.ok(hand().distanceTo(was) < 1e-4, 'the recorded pose comes back');
   f.dispose();
 });
+
+test("v0.22: fit 'loose' is a closed body of its own, wider in the shirt and the lower leg, and only in long trousers", async () => {
+  const { smoothGeometry, bodyPart, LOOSE } = await import('../src/figure/body.js');
+  for (const fig of ['any', 'man', 'woman']) {
+    const g = smoothGeometry(bodyPart(fig, false, false, true), true), idx = g.index.array, edges = new Map();
+    for (let i = 0; i < idx.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = idx[i + a], v = idx[i + b]; const k = u < v ? `${u},${v}` : `${v},${u}`; edges.set(k, (edges.get(k) || 0) + (u < v ? 1 : -1)); }
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, fig);
+  }
+  const reach = (part, y) => { const p = smoothGeometry(part, true).attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 0.03 && Math.abs(p.getX(i)) < 0.25) w = Math.max(w, Math.abs(p.getX(i))); return w; };
+  assert.ok(reach('manLoose', -0.8) > reach('man', -0.8) + 0.012, 'a trouser leg, not a calf'); assert.ok(reach('manLoose', 0.2) > reach('man', 0.2), 'the shirt hangs clear of the waist');
+  const scene = new THREE.Scene(), f = createFigure(scene, {}); f.setKit({ build: 'smooth', figure: 'man', sleeves: 'short', legwear: 'long' });
+  const skin = f.body.children.find((m) => m.isSkinnedMesh), fitted = skin.geometry; f.update(pose());
+  f.setKit({ fit: 'loose' }); assert.notEqual(skin.geometry, fitted); f.update(pose()); finiteScene(scene);
+  f.setKit({ legwear: 'shorts' }); assert.equal(skin.geometry, fitted, 'shorts have no loose body'); f.setKit({ legwear: 'long' }); assert.notEqual(skin.geometry, fitted);
+  assert.ok(LOOSE.sleeve > 0.19); f.dispose(); assert.equal(scene.children.length, 0);
+});
+
+test("v0.22: face 'sculpted' is a closed head with a painted face; expressions ease, eyes blink, and 'classic' comes back", async () => {
+  const { smoothGeometry } = await import('../src/figure/body.js');
+  for (const part of ['face', 'faceWoman']) {
+    const idx = smoothGeometry(part).index.array, edges = new Map();
+    for (let i = 0; i < idx.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const u = idx[i + a], v = idx[i + b]; const k = u < v ? `${u},${v}` : `${v},${u}`; edges.set(k, (edges.get(k) || 0) + (u < v ? 1 : -1)); }
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, part);
+    assert.ok(idx.length / 3 < 9000, `${part} ${idx.length / 3} triangles`);
+  }
+  const scene = new THREE.Scene(), f = createFigure(scene, {}), seen = () => { let n = 0; scene.traverse((o) => { let v = o.isMesh && o.visible && o.layers.test(new THREE.Layers()); for (let q = o.parent; q; q = q.parent) if (!q.visible) v = false; if (v) n++; }); return n; };
+  f.setKit({ build: 'smooth', figure: 'man', hairStyle: 'ponytail' }); f.update(pose()); const old = seen();
+  f.setKit({ face: 'sculpted' }); f.update(pose()); assert.ok(seen() < old, `${seen()} draws against ${old}`);
+  let u = null; f.head.traverse((o) => { if (o.material?.customProgramCacheKey?.() === 'smooth-face-1') u = o.material; }); assert.ok(u);
+  const sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; u.onBeforeCompile(sh);
+  f.setFace('joy'); f.update(pose()); const first = sh.uniforms.uSmile.value; let shut = 1;
+  for (let i = 0; i < 300; i++) { f.update(pose()); shut = Math.min(shut, sh.uniforms.uLid.value); }
+  assert.ok(first > 0.12 && first < 0.5 && sh.uniforms.uSmile.value > 0.98, 'eases to a grin'); assert.ok(shut < 0.3, 'a blink in five seconds');
+  f.setLod(1); f.update(pose()); f.setKit({ figure: 'woman' }); f.setLod(0); f.update(pose()); finiteScene(scene);
+  f.setKit({ face: 'classic' }); f.update(pose()); assert.equal(seen(), old);
+  f.setKit({ face: 'sculpted' }); f.dispose(); assert.equal(scene.children.length, 0);
+});

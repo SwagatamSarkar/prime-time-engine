@@ -1,5 +1,14 @@
 # Changelog (engine)
 
+## 0.22.0: a sculpted face, and a loose fit (polo and trousers)
+For golf, whose camera comes close to one player.
+- **`setKit({ face: 'sculpted' })`** on the smooth build: a head with eye sockets, a bridge and nostrils, cheekbones, lips, a chin and shaped ears. The eyes, lids, brows, lips and sideburns are painted on its surface in the shader, so nothing floats off the head. Expressions ease from one to the next (a grin and a roar show teeth), and the eyes blink. `figure: 'woman'` has its own head and lashes. The cap is shaped to the head, with a curved peak. `eyes` sets the iris colour. Fewer draws than the old face, and it stays on when character detail is off (Low). Default `'classic'`.
+- The loose fit is for players who wear long trousers: until now the smooth body only had a shorts shape, so `legwear: 'long'` was painted on bare legs and read as tights.
+- **`setKit({ fit: 'loose' })`** on the smooth build, with long trousers and sleeves: a shirt that hangs from the chest, wider and longer short sleeves, and straight trousers down to the shoe, with a belt, a buckle and a fly. No side panel or stripe. Works with `figure` 'any', 'man' and 'woman'. In shorts, a skirt or a tank it does nothing. Default `'fitted'`, as before.
+- The rig's rim light is weaker on loose trousers: at full strength it turned dark cloth grey below the knee.
+- **Changes an existing look (smooth build only):** the mouth sits 2 cm lower. The shaped head has a longer nose than the ball head, and the grin and the frown ran into it.
+- **Not verified:** a real phone or GPU; tennis on this version (it takes only the mouth change unless it asks for the face); long sleeves in the loose fit; beards, moustaches and turbans on the sculpted head.
+
 ## 0.21.0: men's and women's builds, clothes in detail, rolling feet, a back light
 All opt-in: a game that passes none of these looks as it did on 0.20.0.
 - **`setKit({ figure: 'man' | 'woman' })`** on the smooth build: broader shoulders and a deeper chest, or narrower shoulders, a waist and wider hips. The joints are the same, so every pose fits both. Default `'any'`, the 0.20 body.

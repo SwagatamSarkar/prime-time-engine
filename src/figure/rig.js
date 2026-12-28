@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { finite, headLookAngles, stepHead } from '../core/safe.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stubbleColor } from './color.js';
-import { BIND, BONES, bodyPart, paintBody, paintShoe, smoothGeometry } from './body.js';
+import { BIND, BONES, LOOSE, bodyPart, capParts, paintBody, paintFace, paintShoe, smoothGeometry } from './body.js';
 
 // v7.1: every character registers a detail switch so the quality tier can change them all at once.
-let characterDetail = true;
+let characterDetail = true, nextBlink = 0;
 const rigDetail = new Set();
 export function setCharacterDetail(on) { characterDetail = !!on; for (const f of rigDetail) f(characterDetail); }
 // v9.6 secondary motion: every figure gets a light spring layer (torso lag and overshoot, a head nod, a shirt hem that trails and flutters).
@@ -380,15 +380,16 @@ export function createFigure(scene, {
     if (eyeGap !== undefined) eyes.scale.x = eyeGap;
     if (noseSize !== undefined) nose.scale.setScalar(noseSize);
     if (mo !== undefined && mouthGeo[mo]) { mouthBase = mo; if (faceNow === 'neutral') mouth.geometry = mouthGeo[mo]; }
+    if (sculpt) { sculpt.uniforms.uStubble.value = beardMesh.visible ? 0 : (stubble.userData.level || 0); if (sculpt.on) hairExtra.geometry = sculpt.extra(); }
     hairCap.visible = bareHead; // under headgear it is hidden (the styles are drawn by hairExtra); v0.12.1: a bare head shows it
     applyFace();
   }
   // v7.1 quality: Low skips the fine face detail (whites of the eyes, stubble, hair shapes, mouth)
-  let detailOn = characterDetail;
+  let detailOn = characterDetail, sculpt = null; // sculpt: v0.22, see dressFace
   function setDetail(on) {
     detailOn = !!on;
     eyes.children[0].visible = detailOn;
-    mouth.visible = detailOn;
+    mouth.visible = detailOn && !sculpt?.on;
     hairExtra.visible = detailOn || TIED.has(hairStyle);   // tied hair is part of who a player is: it stays on Low
     stubble.visible = detailOn && (stubble.userData.level || 0) > 0 && !beardMesh.visible;
   }
@@ -583,14 +584,15 @@ export function createFigure(scene, {
   // v8.6 expressions. `setFace(name)` picks a target; brows and eyes ease toward it in `update`, the mouth swaps at once.
   //  r: brow tilt (+ inner end up, - inner end down), dy: brow lift, sy: eye openness (a squint for joy, anger and focus).
   const FACES = {
-    neutral: { r: 0.14, dy: 0, sy: 1, mouth: null },
-    joy: { r: 0.04, dy: 0.012, sy: 0.82, mouth: 'grin' },
-    roar: { r: -0.32, dy: -0.004, sy: 0.7, mouth: 'open' },
-    sad: { r: 0.38, dy: 0.004, sy: 0.95, mouth: 'frown' },
-    focus: { r: -0.1, dy: -0.006, sy: 0.8, mouth: 'tight' },
+    neutral: { r: 0.14, dy: 0, sy: 1, mouth: null, smile: 0.12, open: 0 },
+    joy: { r: 0.04, dy: 0.012, sy: 0.82, mouth: 'grin', smile: 1, open: 0.62 },
+    roar: { r: -0.32, dy: -0.004, sy: 0.7, mouth: 'open', smile: 0.25, open: 1.15 },
+    sad: { r: 0.38, dy: 0.004, sy: 0.95, mouth: 'frown', smile: -0.75, open: 0 },
+    focus: { r: -0.1, dy: -0.006, sy: 0.8, mouth: 'tight', smile: -0.08, open: 0 },
   };
   let faceNow = 'neutral';
-  const faceCur = { r: 0.14, dy: 0, sy: 1 };
+  const faceCur = { r: 0.14, dy: 0, sy: 1, smile: 0.12, open: 0 };
+  let blinkT = (nextBlink++ * 1.37) % 4;   // figures do not blink together
   function setFace(name) {
     if (!FACES[name] || name === faceNow) return;
     faceNow = name;
@@ -599,7 +601,12 @@ export function createFigure(scene, {
   }
   function faceStep(dt) {
     const f = FACES[faceNow], k = 1 - Math.exp(-dt * 14);
-    faceCur.r += (f.r - faceCur.r) * k; faceCur.dy += (f.dy - faceCur.dy) * k; faceCur.sy += (f.sy - faceCur.sy) * k;
+    faceCur.r += (f.r - faceCur.r) * k; faceCur.dy += (f.dy - faceCur.dy) * k; faceCur.sy += (f.sy - faceCur.sy) * k; faceCur.smile += (f.smile - faceCur.smile) * k; faceCur.open += (f.open - faceCur.open) * k;
+    blinkT = (blinkT + dt) % 4.1;
+    if (sculpt?.on) {
+      const u = sculpt.uniforms, shut = Math.max(0, 1 - Math.abs(blinkT - 0.08) / 0.08);
+      u.uBrow.value.set(faceCur.r * 0.9 - 0.1, faceCur.dy * 0.55); u.uLid.value = Math.max(0.02, (0.25 + 0.75 * faceCur.sy) * (1 - shut)); u.uSmile.value = faceCur.smile; u.uOpen.value = faceCur.open < 0.02 ? 0 : faceCur.open;
+    }
     browL.rotation.z = faceCur.r; browR.rotation.z = -faceCur.r;
     browL.position.y = browR.position.y = 0.04 + faceCur.dy;
     eyes.scale.y = faceCur.sy;
@@ -689,14 +696,16 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor } = {}) {
+    if (face !== undefined) faceKind = face === 'sculpted' ? 'sculpted' : 'classic';
+    if (fit !== undefined) fitKind = fit === 'loose' ? 'loose' : 'fitted';
     if (figure !== undefined) figKind = figure === 'man' || figure === 'woman' ? figure : 'any';
     if (nk !== undefined) neckKind = nk; if (design !== undefined) designNow = Number(design) || 0; if (socks !== undefined) sockTop = socks === 'ankle' ? -0.845 : -0.775;
     if (hands !== undefined) setHands(hands);
     if (legwear !== undefined) { legKind = legwear; setLegwear(legwear); }
     if (sleeves !== undefined) { sleeveKind = sleeves === true ? 'long' : sleeves || 'plain'; setSleeves(sleeves); }
     if (build !== undefined) buildKind = build === 'athletic' || build === 'smooth' ? build : 'classic';
-    if (build !== undefined || legwear !== undefined || sleeves !== undefined || figure !== undefined || nk !== undefined || design !== undefined || socks !== undefined) dressBuild();
+    if (build !== undefined || legwear !== undefined || sleeves !== undefined || figure !== undefined || nk !== undefined || design !== undefined || socks !== undefined || fit !== undefined || face !== undefined) dressBuild();
     if (shirtTrim !== undefined) { for (const m of hoopBits) m.visible = shirtTrim !== 'plain'; hemY = shirtTrim === 'plain' ? 0.11 : 0.14; hemLong = shirtTrim === 'plain' ? 1.4 : 1; hem.scale.set(1.1, hemLong, shirtTrim === 'plain' ? 0.84 : 0.74); }
     if (wristbands !== undefined) { bandsOn = !!wristbands; for (const m of wrists) m.visible = !!wristbands && sleeves !== 'long'; }
     if (smooth?.on) smooth.uniforms.uBand.value = bandsOn && sleeveKind !== 'long' ? 1 : 0;
@@ -711,6 +720,7 @@ export function createFigure(scene, {
     if (beardStyle !== undefined) { beardMesh.visible = beardStyle === 'full'; goateeMesh.visible = beardStyle === 'goatee'; mousMesh.visible = beardStyle === 'moustache'; }
     if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; bareHead = headwear === 'none'; } // v0.12: 'none' is a bare head
     if (athletic) { athletic.shirtOpen.color.copy(matShirt.color); athletic.pantsOpen.color.copy(matPants.color); }
+    if (eyeColor !== undefined) irisNow.set(eyeColor);
     setLook({ hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth });
     if (numColor !== undefined) backColor = numColor;
     if (sp !== undefined || numColor !== undefined) {
@@ -749,6 +759,37 @@ export function createFigure(scene, {
     const jaw = mesh(new THREE.SphereGeometry(0.092, 14, 10).scale(1, 0.82, 1.04).translate(0, -0.045, 0.018), matSkin); head.add(jaw);
     return { shirtOpen, pantsOpen, shorts, sleeves, waist, jaw, torsoGeo, classicGeo: chest.geometry, boots: [bootG(), bootG()], classicBoots: [shoeR.geometry, shoeL.geometry] };
   }
+  let faceKind = 'classic'; const irisNow = new THREE.Color(0x4a2f1c);
+  /**
+   * v0.22 `face: 'sculpted'`, on the smooth build: a head with sockets, a bridge, lips and ears of its own, its face painted on the surface (figure/body.js,
+   * paintFace), sideburns that belong to the hair, and a cap shaped to the head. Its expressions ease from one to the next and the eyes blink.
+   */
+  function dressFace(on) {
+    const sm = smooth; if (!sm) return;
+    const part = figKind === 'woman' ? 'faceWoman' : 'face';
+    if (on && !sculpt) {
+      const uniforms = { uBrow: { value: new THREE.Vector2(0, 0) }, uLid: { value: 1 }, uSmile: { value: 0.12 }, uOpen: { value: 0 }, uStubble: { value: 0 }, uWoman: { value: 0 }, uHairC: { value: matHair.color }, uBrowC: { value: matBrow.color }, uIris: { value: irisNow } };
+      const mat = paintFace(new THREE.MeshLambertMaterial(), uniforms, softShader(0.12)); mat.color = matSkin.color; mat.userData.soft = true;
+      const { crown, peak } = capParts(), cap2 = new THREE.Group();
+      const crownMesh = cast(new THREE.Mesh(crown, matShirt)), peakMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); peakMat.color = matTrim.color; addRim(peakMat, 0.12);
+      const peakMesh = cast(new THREE.Mesh(peak, peakMat)), button = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6).scale(1, 0.6, 1).translate(0, 0.162, -0.006), matTrim);
+      cap2.add(crownMesh, peakMesh, button); cap2.rotation.x = -0.06; lodShadow.push(crownMesh, peakMesh);
+      const plain = { parted: [at(box(0.15, 0.075, 0.035), 0, -0.012, -0.118)], curly: curls, long: [at(box(0.17, 0.16, 0.05), 0, -0.07, -0.108)], ponytail, bun, braids }, made = {};   // the styles without the old sideburns
+      sculpt = { on: false, uniforms, mat, cap: cap2, extra: () => (made[hairStyle] ??= plain[hairStyle] ? merged(plain[hairStyle]) : hairGeo.shaved), made, was: { geo: [sm.headSwap.hi, sm.headSwap.lo, sm.headSwap.mkLo], cap: capGroup ? [...capGroup.children] : [] } };
+    }
+    if (!sculpt || (!on && !sculpt.on)) return;
+    const e = sm.headSwap;
+    if (on && sculpt.part !== part) { sculpt.part = part; e.hi = smoothGeometry(part); e.lo = null; e.mkLo = () => smoothGeometry(part, true); }
+    if (!on) { [e.hi, e.lo, e.mkLo] = sculpt.was.geo; sculpt.part = null; }
+    if (lodNow >= 1 && !e.lo) e.lo = e.mkLo();
+    sm.skull.geometry = lodNow >= 1 ? e.lo : e.hi; sm.skull.material = on ? sculpt.mat : matSkin;
+    sculpt.uniforms.uWoman.value = figKind === 'woman' ? 1 : 0;
+    if (on === sculpt.on) return;
+    sculpt.on = on; eyes.visible = brows.visible = !on; mouth.visible = detailOn && !on;
+    hairExtra.geometry = on ? sculpt.extra() : hairGeo[hairStyle];
+    if (capGroup) { for (const c of sculpt.was.cap) c.visible = !on; if (on) capGroup.add(sculpt.cap); else capGroup.remove(sculpt.cap); }
+  }
+  let fitKind = 'fitted'; // v0.22, the smooth build in long trousers: 'loose' is a hanging shirt and real trousers
   let figKind = 'any', neckKind = 'crew', designNow = 0, sockTop = -0.775; // v0.21, the smooth build only
   let buildKind = 'classic', sleeveKind = 'long', legKind = 'long', bandsOn = false;
   // build 'smooth': one skinned surface for trunk and limbs (figure/body.js), posed from the same joints; shaped head, hair, hands and shoes.
@@ -756,7 +797,7 @@ export function createFigure(scene, {
   function makeSmooth() {
     const uniforms = {
       uShirt: { value: matShirt.color }, uPants: { value: matPants.color }, uSkin: { value: matSkin.color }, uTrim: { value: matTrim.color },
-      uSleeve: { value: 0.19 }, uHem: { value: 0.27 }, uBand: { value: 0 }, uSkirt: { value: 0 }, uHasBack: { value: number != null ? 1 : 0 }, uHasMark: { value: sponsorText ? 1 : 0 }, uDesign: { value: 0 }, uNeck: { value: 0 }, uSock: { value: -0.775 }, uSeams: { value: 0 },
+      uSleeve: { value: 0.19 }, uHem: { value: 0.27 }, uBand: { value: 0 }, uSkirt: { value: 0 }, uHasBack: { value: number != null ? 1 : 0 }, uHasMark: { value: sponsorText ? 1 : 0 }, uDesign: { value: 0 }, uNeck: { value: 0 }, uSock: { value: -0.775 }, uSeams: { value: 0 }, uLoose: { value: 0 },
       uBack: { value: backTex }, uMark: { value: spTex },
     };
     const mat = paintBody(new THREE.MeshLambertMaterial(), uniforms, softShader(0.16));
@@ -780,7 +821,7 @@ export function createFigure(scene, {
     body.add(mesh, ...bones);
     const swapOf = (m, part) => { const e = { m, hi: m.geometry, lo: null, mkLo: () => smoothGeometry(part, true) }; detailSwap.push(e); if (lodNow >= 1) { e.lo = e.mkLo(); m.geometry = e.lo; } return e; };
     const bodySwap = swapOf(mesh, shape);
-    const skull2 = new THREE.Mesh(smoothGeometry('head'), matSkin); skull2.castShadow = true; head.add(skull2); swapOf(skull2, 'head'); addRim(matSkin, 0.14);
+    const skull2 = new THREE.Mesh(smoothGeometry('head'), matSkin); skull2.castShadow = true; head.add(skull2); const headSwap = swapOf(skull2, 'head'); addRim(matSkin, 0.14);
     const hairTop = new THREE.Mesh(smoothGeometry('hair'), matHairCap); addRim(matHairCap, 0.1); head.add(hairTop); swapOf(hairTop, 'hair');
     const shoeMat = paintShoe(new THREE.MeshLambertMaterial({ color: matShoe.color }), uniforms, softShader(0.1));
     shoeMat.color = matShoe.color; shoeMat.userData.soft = true;
@@ -788,16 +829,18 @@ export function createFigure(scene, {
     const shoes = [shoeR, shoeL].map(() => smoothGeometry('shoe'));
     lodShadow.push(mesh, skull2);
     if (lodNow >= 2) { mesh.castShadow = false; skull2.castShadow = false; }
-    return { uniforms, mesh, bodySwap, bodies: { [shape]: bodySwap.hi }, shape, bones, binds, skull: skull2, hairTop, shoeMat, hands, shoes, on: false, was: null };
+    return { uniforms, mesh, bodySwap, headSwap, bodies: { [shape]: bodySwap.hi }, shape, bones, binds, skull: skull2, hairTop, shoeMat, hands, shoes, on: false, was: null };
   }
-  const shapeNow = () => bodyPart(figKind, legKind === 'bare', sleeveKind === 'none');
+  const looseNow = () => fitKind === 'loose' && legKind === 'long' && sleeveKind !== 'none';
+  const shapeNow = () => bodyPart(figKind, legKind === 'bare', sleeveKind === 'none', looseNow());
   function dressSmooth(on) {
     if (on && !smooth) smooth = makeSmooth();
     if (!smooth) return;
     const sm = smooth;
-    sm.uniforms.uSleeve.value = sleeveKind === 'long' ? 0.68 : sleeveKind === 'none' ? -1 : sleeveKind === 'cap' ? 0.105 : 0.19;
+    sm.uniforms.uSleeve.value = sleeveKind === 'long' ? 0.68 : sleeveKind === 'none' ? -1 : sleeveKind === 'cap' ? 0.105 : looseNow() ? LOOSE.sleeve : 0.19;
+    sm.uniforms.uLoose.value = looseNow() ? 1 : 0;
     sm.uniforms.uDesign.value = designNow; sm.uniforms.uNeck.value = neckKind === 'polo' ? 1 : 0; sm.uniforms.uSock.value = sockTop; sm.uniforms.uSeams.value = figKind === 'woman' ? 1 : 0;
-    sm.uniforms.uHem.value = legKind === 'long' ? 0.86 : 0.27;
+    sm.uniforms.uHem.value = looseNow() ? LOOSE.hem : legKind === 'long' ? 0.86 : 0.27;
     sm.uniforms.uBand.value = bandsOn && sleeveKind !== 'long' ? 1 : 0;
     // bare legs mean a skirt or a dress: a body with no shorts shape under it
     const shape = shapeNow();
@@ -810,6 +853,7 @@ export function createFigure(scene, {
       sm.mesh.geometry = lodNow >= 1 ? e.lo : e.hi;
     }
     sm.mesh.visible = sm.skull.visible = sm.hairTop.visible = on;
+    dressFace(on && faceKind === 'sculpted');
     if (on) {
       for (const [k, m] of Object.entries(parts)) if (!k.startsWith('hand')) m.visible = false;
       for (const m of [...Object.values(jointBalls), ...Object.values(stripes)]) m.visible = false;
@@ -821,6 +865,7 @@ export function createFigure(scene, {
     back.material.visible = !on; matHairCap.visible = true;
     hairCap.material = matHairCap; hairCap.layers.set(on ? 31 : 0); // the old cap of hair stays in the tree, drawn by no camera
     head.scale.setScalar(on ? 1.15 : 1.24);
+    mouth.position.set(0, on ? -0.02 : 0, on ? -0.003 : 0); // v0.22: the shaped head's nose is longer, so the mouth sits lower than on the ball head
     if (!on) { for (const [k, m] of Object.entries(parts)) if (!k.startsWith('hand')) m.visible = true; for (const m of Object.values(jointBalls)) m.visible = true; stubble.visible = (stubble.userData.level || 0) > 0 && detailOn && !beardMesh.visible; if (legKind !== undefined) setLegwear(legKind); }
     // hands and shoes change shape in place
     for (const h of sm.hands) {
@@ -932,6 +977,7 @@ export function createFigure(scene, {
     rigDetail.delete(setDetail); setLod(0); // put every part back so it is freed with the rest
     for (const e of detailSwap) { e.lo?.dispose(); e.ball?.dispose(); e.hi?.dispose(); }
     if (smooth) { smooth.mesh.skeleton.dispose(); smooth.shoeMat.dispose(); for (const g of [...Object.values(smooth.bodies), ...smooth.shoes, ...smooth.hands.map((h) => h.geo), ...Object.values(smooth.was || {})]) g.dispose(); }
+    if (sculpt) { sculpt.mat.dispose(); for (const g of Object.values(sculpt.made)) g.dispose(); sculpt.cap.traverse((o) => { o.geometry?.dispose(); }); for (const g of sculpt.was.geo) g?.dispose?.(); }
     scene.remove(root, body);
     if (athletic) for (const g of [athletic.torsoGeo, athletic.classicGeo, ...athletic.boots, ...athletic.classicBoots]) g.dispose(); // the ones not on the figure just now
     for (const g of [root, body]) g.traverse((o) => {
