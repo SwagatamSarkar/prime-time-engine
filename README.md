@@ -1,24 +1,24 @@
 # Prime Time engine
 
 ## About
-The shared engine behind the Prime Time browser sports games, as a versioned package (`@prime-time/engine`). It holds what is the same in every sport: a seeded random source, game states, quality tiers and the WebGL guard, an articulated 3D figure rig, stadium and crowd pieces, scenery (skylines, cities, terrain), cameras and replay, weather, sound, share links and menu helpers. Each game keeps its own rules, sim and look and imports only what it needs, by path.
+The shared engine behind the Prime Time browser sports games, as a versioned package (`@prime-time/engine`). It holds what is the same in every sport: a seeded random source, game states, quality tiers and the WebGL guard, an articulated 3D figure rig (with an optional smooth, skinned body), stadium and crowd pieces, scenery (skylines, cities, terrain), cameras and replay, weather, sound, share links and menu helpers. Each game keeps its own rules, sim and look and imports only what it needs, by path.
 
 It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a peer dependency). No build step, no third-party assets: everything is drawn or synthesised in code.
 
-| Game | Repo | Play | Engine pin |
-| --- | --- | --- | --- |
-| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | v0.15.0 |
-| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | v0.15.0 |
-| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | not published yet | v0.11.0 |
-| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | keeps its own copy of this code; not built from here |
+| Game | Repo | Play | Engine pin | State |
+| --- | --- | --- | --- | --- |
+| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | v0.22.0 | feature-frozen: bug fixes only |
+| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | v0.22.0 | feature-frozen: bug fixes only |
+| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | v0.22.0 | being upgraded: rules engine, then figures, cameras, stadiums and sound |
+| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | none | keeps its own copy of this code; not built from here |
 
-The pins above are as of Dec 24, 2026; a game's `package.json` is the source of truth.
+The current release is **v0.22.0**. The table is as of Dec 28, 2026; a game's `package.json` is the source of truth.
 
 ## Using it
 Depend on a tagged release, and import by path under `src/`:
 
 ```json
-"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.15.0"
+"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.22.0"
 ```
 ```js
 import { forkRng } from '@prime-time/engine/core/rng.js';
@@ -29,7 +29,7 @@ import { createFigure } from '@prime-time/engine/figure/rig.js';
 | Folder | What it does |
 | --- | --- |
 | `core/` | seeded RNG (`rng.js`: every random choice in a sim goes through it), state tables, input and gamepad, layout and safe areas, HTML escaping, event and bug-report logs, hint helpers |
-| `figure/` | the articulated person (`rig.js`): two-bone IK arms and legs, face, hair, kit options (`setKit`), fingers (`hands: 'fist'`), level of detail (`setLod(0\|1\|2)`), secondary motion. A game gives it a pose each frame and attaches its own props. See `docs/Figure rig audit.md` |
+| `figure/` | the articulated person (`rig.js`): two-bone IK arms and legs, face, hair, kit options (`setKit`), fingers (`hands: 'fist'`), level of detail (`setLod(0\|1\|2)`), secondary motion. `body.js` is the opt-in smooth body (`build: 'smooth'`): one skinned surface, men's and women's builds, detailed clothes, a sculpted face, a loose fit, rolling feet. A game gives it a pose each frame and attaches its own props. See `docs/Figure rig audit.md` |
 | `stadium/` | crowd mood and sides, stadium shape and builder, turf, ground dress, venue registry |
 | `scenery/` | skylines, cities, landmarks, terrain, backdrops, sky life |
 | `camera/` | lens helpers, replay recording and playback, the figure-size cap (`figuresize.js`) |
