@@ -27,6 +27,7 @@ const clampAbs = (x, m) => Math.max(-m, Math.min(m, x));
 // Local frame of `root`: +z = the way the figure faces, +x = the figure's LEFT, +y = up.
 
 const UP = new THREE.Vector3(0, 1, 0);
+const usable = (v) => !!v && Number.isFinite(v.x + v.y + v.z) && v.x * v.x + v.y * v.y + v.z * v.z > 1e-6;
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -523,13 +524,14 @@ export function createFigure(scene, {
     parts['hand' + side].scale.set((side === 'R' ? 1 : -1) * (mirrorNow < 0 ? -1 : 1), 1, 1);
   }
 
-  function solveArm(side, target) {
+  // `elbow` (v0.23, optional): the way the elbow points, in torso space, for a pose the usual "down and out" cannot draw (a cocked throwing arm)
+  function solveArm(side, target, elbow = null) {
     const S = tmp.S.copy(shoulderLocal[side]);
     torso.localToWorld(S);
     if (target) tmp.T.copy(target); // already world
     else tmp.T.set(side === 'R' ? -0.12 : 0.12, -0.62, 0.05).applyMatrix4(torso.matrixWorld).setY(S.y - 0.6);
     torso.getWorldQuaternion(tmp.Q);
-    tmp.P.copy(side === 'R' ? poleArmR : poleArmL).transformDirection(torso.matrixWorld); // v8.9: matrix, not quaternion, so a mirrored (left-handed) rig keeps its elbows right
+    tmp.P.copy(usable(elbow) ? elbow : side === 'R' ? poleArmR : poleArmL).transformDirection(torso.matrixWorld); // v8.9: matrix, not quaternion, so a mirrored (left-handed) rig keeps its elbows right
     solveTwoBone(S, tmp.T, L.upperArm, L.foreArm, tmp.P, tmp.E, tmp.H);
     { const j = joints['arm' + side]; j.a.copy(S); j.b.copy(tmp.E); j.c.copy(tmp.H); }
     placeLimb(parts['upperArm' + side], S, tmp.E);
@@ -656,16 +658,17 @@ export function createFigure(scene, {
     head.rotation.set(headPitch + secExtra.nod, headYaw, 0);
     root.updateMatrixWorld(true);
 
-    solveArm('R', pose.handR ? root.localToWorld(wp.handR.copy(pose.handR)) : null);
-    solveArm('L', pose.handL ? root.localToWorld(wp.handL.copy(pose.handL)) : null);
+    solveArm('R', pose.handR ? root.localToWorld(wp.handR.copy(pose.handR)) : null, pose.elbowR);
+    solveArm('L', pose.handL ? root.localToWorld(wp.handL.copy(pose.handL)) : null, pose.elbowL);
 
     root.localToWorld(wp.footR.copy(pose.footR));
     root.localToWorld(wp.footL.copy(pose.footL));
     // Knees point the way the figure faces (+z local), slightly outward.
     root.getWorldQuaternion(tmp.Q);
-    wp.pole.set(-0.15, 0.1, 1).transformDirection(root.matrixWorld);
+    // `kneeR` / `kneeL` (v0.23, optional): the way a knee points, in the figure's frame; by default a little out from straight ahead
+    if (usable(pose.kneeR)) wp.pole.copy(pose.kneeR).transformDirection(root.matrixWorld); else wp.pole.set(-0.15, 0.1, 1).transformDirection(root.matrixWorld);
     solveLeg('R', wp.footR, wp.pole, pose.shoeR);
-    wp.pole.set(0.15, 0.1, 1).transformDirection(root.matrixWorld);
+    if (usable(pose.kneeL)) wp.pole.copy(pose.kneeL).transformDirection(root.matrixWorld); else wp.pole.set(0.15, 0.1, 1).transformDirection(root.matrixWorld);
     solveLeg('L', wp.footL, wp.pole, pose.shoeL);
     if (smooth?.on) poseSmooth();
   }
@@ -696,7 +699,7 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor, capColor } = {}) {
     if (face !== undefined) faceKind = face === 'sculpted' ? 'sculpted' : 'classic';
     if (fit !== undefined) fitKind = fit === 'loose' ? 'loose' : 'fitted';
     if (figure !== undefined) figKind = figure === 'man' || figure === 'woman' ? figure : 'any';
@@ -737,7 +740,11 @@ export function createFigure(scene, {
       if (number != null) { drawBack(backCanvas, number, name, backColor); backTex.needsUpdate = true; }
     }
     if (smooth) smooth.uniforms.uHasBack.value = number != null ? 1 : 0;
+    // v0.23 `capColor`: a cap of its own colour (without it the crown is the shirt's). Applied last, as a change of face swaps the cap.
+    if (capColor !== undefined) { matCap ??= addRim(new THREE.MeshLambertMaterial()); matCap.color.set(capColor); }
+    if (matCap) capGroup?.traverse((o) => { if (o.material === matShirt) o.material = matCap; });
   }
+  let matCap = null;
 
   // v0.19 build: setKit({ build: 'athletic' }) is for a game that shows its figures large: a shaped torso, shorts and short sleeves that stand
   // off the limb, a jaw, fuller hair and rounded shoes. 'classic' (the default) is the figure as before.
