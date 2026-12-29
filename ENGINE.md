@@ -10,7 +10,9 @@ test/       engine tests, including the boundary test
 docs/       the finer-output plan (with its status) and the figure rig audit
 ```
 
-The games live in separate repos and depend on a tagged release of this one: `prime-time-tennis`, `prime-time-baseball` and `prime-time-golf`. Cricket (`prime-time-cricket`) is the flagship, keeps its own copy of this code and is not built from here. Up to v0.8.0 everything lived in one monorepo; the game sections below describe how each game used the engine.
+The games live in separate repos and depend on a tagged release of this one: `prime-time-tennis`, `prime-time-baseball` and `prime-time-golf`. Cricket (`prime-time-cricket`) is the flagship: since its 9.9.0 it takes its figures from here (`figure/rig.js`, with its gear, and `figure/gait.js`, pinned at v0.24.0) and keeps its own copy of everything else.
+
+Up to v0.8.0 everything lived in one monorepo. The sections from "What stays in the cricket game" to "Verified, and not verified", apart from "Rules", are the record from that time: the `games/...` paths and the commands are the monorepo's, not this repo's.
 
 Use it from a game as `import { rand } from '@prime-time/engine/core/rng.js'`.
 
