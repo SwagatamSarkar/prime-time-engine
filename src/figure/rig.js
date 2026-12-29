@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { finite, headLookAngles, stepHead } from '../core/safe.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { stubbleColor } from './color.js';
+import { buildCricketGlove, buildGrilleHelmet, buildPad } from './gear.js';
 import { BIND, BONES, LOOSE, bodyPart, capParts, paintBody, paintFace, paintShoe, smoothGeometry } from './body.js';
 
 // v7.1: every character registers a detail switch so the quality tier can change them all at once.
@@ -525,6 +526,64 @@ export function createFigure(scene, {
   }
 
   // `elbow` (v0.23, optional): the way the elbow points, in torso space, for a pose the usual "down and out" cannot draw (a cocked throwing arm)
+  // ---- v0.24 gear (figure/gear.js): pads, gloves and a grille helmet, built only when asked for and placed from the solved joints
+  const gear = { pads: false, gloves: 'none', helmet: null, built: {}, mats: null };
+  const gearMats = () => (gear.mats ??= {
+    pad: addRim(new THREE.MeshLambertMaterial({ color: 0xf6f6f6, side: THREE.DoubleSide }), 0.1),
+    strap: addRim(new THREE.MeshLambertMaterial({ color: 0x33405c, side: THREE.DoubleSide }), 0.1),
+    trim: matTrim,
+    batting: addRim(new THREE.MeshLambertMaterial({ color: 0xf2efe6 }), 0.1),
+    keeper: addRim(new THREE.MeshLambertMaterial({ color: 0xd8b56a }), 0.1),
+    helmet: addRim(new THREE.MeshLambertMaterial({ color: 0x16356f, side: THREE.DoubleSide }), 0.16),
+    grille: new THREE.MeshLambertMaterial({ color: 0x8a8f96 }),
+  });
+  const _gx = new THREE.Vector3(), _gy = new THREE.Vector3(), _gz = new THREE.Vector3(), _gm = new THREE.Matrix4();
+  /** Lay a one-unit group from joint `b` (bottom) to joint `a` (top), its +z toward the way the figure faces. */
+  function placeAlong(group, a, b, fat) {
+    _gy.subVectors(a, b); const len = _gy.length() || 1e-4; _gy.divideScalar(len);
+    _gz.setFromMatrixColumn(root.matrixWorld, 2).normalize().addScaledVector(_gy, -_gz.dot(_gy));
+    if (_gz.lengthSq() < 1e-6) _gz.set(0, 0, 1);
+    _gz.normalize(); _gx.crossVectors(_gy, _gz);
+    group.position.copy(a).add(b).multiplyScalar(0.5);
+    group.quaternion.setFromRotationMatrix(_gm.makeBasis(_gx, _gy, _gz));
+    group.scale.set(fat, len, fat);
+  }
+  function placeGear() {
+    const fat = heightNow * girthNow;
+    for (const side of ['R', 'L']) {
+      const pad = gear.pads && gear.built['pad' + side];
+      if (pad) { const j = joints['leg' + side]; placeAlong(pad.shin, j.b, j.c, fat); }
+      const glove = gear.gloves !== 'none' && gear.built[gear.gloves + side];
+      if (glove) {
+        const j = joints['arm' + side];
+        placeAlong(glove.group, j.c, j.b, 1); // +y from elbow to hand
+        glove.group.position.copy(j.c); glove.group.scale.setScalar(fat);
+      }
+    }
+  }
+  /** Show what `gear` asks for, build it the first time, and drop the fine pieces on a lite figure. */
+  function dressGear() {
+    const m = gearMats();
+    for (const [key, g] of Object.entries(gear.built)) {
+      const on = key.startsWith('pad') ? gear.pads : key.slice(0, -1) === gear.gloves;
+      (g.shin || g.group).visible = on;
+    }
+    for (const side of ['R', 'L']) {
+      if (gear.pads && !gear.built['pad' + side]) { const p = (gear.built['pad' + side] = buildPad(m)); body.add(p.shin); }
+      if (gear.gloves !== 'none' && !gear.built[gear.gloves + side]) {
+        const g = (gear.built[gear.gloves + side] = buildCricketGlove({ kind: gear.gloves, glove: m[gear.gloves], strap: m.strap, side: side === 'R' ? 1 : -1 }));
+        body.add(g.group);
+      }
+      parts['hand' + side].visible = gear.gloves === 'none';
+    }
+    for (const g of Object.values(gear.built)) for (const o of g.fine) o.visible = lodNow === 0;
+    placeGear();
+  }
+  function setHelmet(on) {
+    if (on && !gear.helmet) { const m = gearMats(); gear.helmet = buildGrilleHelmet({ shell: m.helmet, grille: m.grille }); head.add(gear.helmet); }
+    if (gear.helmet) gear.helmet.visible = on;
+  }
+
   function solveArm(side, target, elbow = null) {
     const S = tmp.S.copy(shoulderLocal[side]);
     torso.localToWorld(S);
@@ -671,6 +730,7 @@ export function createFigure(scene, {
     if (usable(pose.kneeL)) wp.pole.copy(pose.kneeL).transformDirection(root.matrixWorld); else wp.pole.set(0.15, 0.1, 1).transformDirection(root.matrixWorld);
     solveLeg('L', wp.footL, wp.pole, pose.shoeL);
     if (smooth?.on) poseSmooth();
+    if (gear.mats) placeGear();
   }
 
   // v8.6 build: height scales the whole figure (root, bone lengths, shoes and the scene-level limbs), girth fattens the
@@ -699,7 +759,7 @@ export function createFigure(scene, {
   }
 
   // Recolour the kit at runtime (any field optional). Hex numbers or CSS colours.
-  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor, capColor } = {}) {
+  function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor, capColor, pads, gloves: gloveKind, helmetColor } = {}) {
     if (face !== undefined) faceKind = face === 'sculpted' ? 'sculpted' : 'classic';
     if (fit !== undefined) fitKind = fit === 'loose' ? 'loose' : 'fitted';
     if (figure !== undefined) figKind = figure === 'man' || figure === 'woman' ? figure : 'any';
@@ -721,7 +781,14 @@ export function createFigure(scene, {
     if (pattern !== undefined || tr !== undefined) { if (pattern !== undefined) patName = pattern; if (tr !== undefined) patColor = typeof tr === 'number' ? '#' + tr.toString(16).padStart(6, '0') : tr; drawPattern(); }
     if (bd !== undefined) beardMesh.visible = !!bd;
     if (beardStyle !== undefined) { beardMesh.visible = beardStyle === 'full'; goateeMesh.visible = beardStyle === 'goatee'; mousMesh.visible = beardStyle === 'moustache'; }
-    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none'; turbanGroup.visible = headwear === 'turban'; bareHead = headwear === 'none'; } // v0.12: 'none' is a bare head
+    if (headwear !== undefined && capGroup) { capGroup.visible = headwear !== 'turban' && headwear !== 'none' && headwear !== 'helmet'; turbanGroup.visible = headwear === 'turban'; bareHead = headwear === 'none'; } // v0.12: 'none' is a bare head
+    if (headwear !== undefined) setHelmet(headwear === 'helmet');
+    if (helmetColor !== undefined) gearMats().helmet.color.set(helmetColor);
+    if (pads !== undefined || gloveKind !== undefined) {
+      if (pads !== undefined) gear.pads = !!pads;
+      if (gloveKind !== undefined) gear.gloves = gloveKind === 'batting' || gloveKind === 'keeper' ? gloveKind : 'none';
+      dressGear();
+    }
     if (athletic) { athletic.shirtOpen.color.copy(matShirt.color); athletic.pantsOpen.color.copy(matPants.color); }
     if (eyeColor !== undefined) irisNow.set(eyeColor);
     setLook({ hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth });
@@ -971,6 +1038,7 @@ export function createFigure(scene, {
     for (const e of lodAll) { const hide = e.lvl <= lv; if (hide && e.o.parent) e.parent.remove(e.o); else if (!hide && !e.o.parent) e.parent.add(e.o); }
     for (const m of lodShadow) m.castShadow = lv < 2;
     for (const e of detailSwap) { if (lv >= 1 && !e.lo) e.lo = e.mkLo(); e.m.geometry = lv >= 1 ? e.lo : e.hi; } // v0.15: fewer sides on a lite figure
+    for (const g of Object.values(gear.built)) for (const o of g.fine) o.visible = lv === 0;
   }
 
   let shown = true;
@@ -985,6 +1053,7 @@ export function createFigure(scene, {
     for (const e of detailSwap) { e.lo?.dispose(); e.ball?.dispose(); e.hi?.dispose(); }
     if (smooth) { smooth.mesh.skeleton.dispose(); smooth.shoeMat.dispose(); for (const g of [...Object.values(smooth.bodies), ...smooth.shoes, ...smooth.hands.map((h) => h.geo), ...Object.values(smooth.was || {})]) g.dispose(); }
     if (sculpt) { sculpt.mat.dispose(); for (const g of Object.values(sculpt.made)) g.dispose(); sculpt.cap.traverse((o) => { o.geometry?.dispose(); }); for (const g of sculpt.was.geo) g?.dispose?.(); }
+    if (gear.mats) for (const mt of Object.values(gear.mats)) if (mt !== matTrim) mt.dispose(); // some may never have been worn
     scene.remove(root, body);
     if (athletic) for (const g of [athletic.torsoGeo, athletic.classicGeo, ...athletic.boots, ...athletic.classicBoots]) g.dispose(); // the ones not on the figure just now
     for (const g of [root, body]) g.traverse((o) => {

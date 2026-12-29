@@ -12,7 +12,7 @@ It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a 
 | Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | v0.23.0 | being upgraded: rules engine, then figures, cameras, stadiums and sound |
 | Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | none | keeps its own copy of this code; not built from here |
 
-The current release is **v0.23.0**. The table is as of Dec 28, 2026; a game's `package.json` is the source of truth.
+The current release is **v0.24.0**. The table is as of Dec 28, 2026; a game's `package.json` is the source of truth.
 
 ## Using it
 Depend on a tagged release, and import by path under `src/`:
