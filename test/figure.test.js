@@ -214,3 +214,25 @@ test("v0.22: face 'sculpted' is a closed head with a painted face; expressions e
   f.setKit({ face: 'classic' }); f.update(pose()); assert.equal(seen(), old);
   f.setKit({ face: 'sculpted' }); f.dispose(); assert.equal(scene.children.length, 0);
 });
+
+test('pads, gloves and a helmet are opt-in, follow the joints and free cleanly (v0.24)', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene);
+  const count = () => { let n = 0; scene.traverse(() => n++); return n; };
+  const before = count();
+  f.setKit({ shirt: 0x112233 }); assert.equal(count(), before); // nothing is built unless asked
+  f.setKit({ build: 'smooth' });
+  const smooth = count();
+  f.setKit({ pads: true, gloves: 'batting', headwear: 'helmet', helmetColor: 0x224488 });
+  assert.ok(count() > smooth);
+  const p = pose(); f.update(p); finiteScene(scene);
+  const near = (v) => { let hit = false; f.body.children.forEach((c) => { if (c.isGroup && c.visible && c.position.distanceTo(v) < 0.01) hit = true; }); return hit; };
+  assert.ok(near(f.joints.armR.c) && near(f.joints.armL.c)); // a glove on each hand
+  assert.ok(near(f.joints.legR.b.clone().add(f.joints.legR.c).multiplyScalar(0.5))); // a pad on the shin
+  const all = count();
+  f.setKit({ gloves: 'keeper' }); f.setKit({ gloves: 'batting' }); f.setKit({ gloves: 'keeper' }); f.setKit({ gloves: 'batting' });
+  const both = count(); f.setKit({ gloves: 'keeper' }); assert.equal(count(), both); assert.ok(both > all); // built once each
+  f.setMirror(true); f.setKit({ height: 1.05, girth: 1.1 }); f.setLod(1); f.update(p); finiteScene(scene); f.setLod(0);
+  f.setKit({ pads: false, gloves: 'none', headwear: 'cap' });
+  assert.ok(f.body.children.filter((c) => c.isGroup).every((c) => !c.visible));
+  f.dispose(); assert.equal(scene.children.length, 0);
+});

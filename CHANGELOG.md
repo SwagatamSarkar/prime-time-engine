@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.24.0: cricket gear on the rig
+Opt-in: a game that uses none of it looks as it did on 0.23.0.
+- **`figure/gear.js`** (new): batting pads, batting and keeper gloves, and a helmet with an open grille.
+- **`setKit({ pads, gloves: 'batting' | 'keeper' | 'none', headwear: 'helmet', helmetColor })`**: the rig places the gear from its solved joints, so it works on the smooth build, mirrors, follows height and girth, and is freed by `dispose()`. A lite figure (setLod 1 or 2) drops the straps, canes and finger rolls.
+- Not verified: the gear in a game at camera distance, replays (a game must record the groups in `figure.body`), frame rate.
+
 ## 0.23.0: shared motion, baseball props, and a pose that can aim an elbow or a knee
 For baseball's figure sample. Everything is new or opt-in: a game that uses none of it looks as it did on 0.22.0.
 - **`figure/gait.js`** (from tennis): `makeGait`, `stepGait`, `cadence`. A planted foot stays put until it is picked up again.
