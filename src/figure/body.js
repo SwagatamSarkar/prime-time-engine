@@ -91,6 +91,8 @@ const FIG = {
   any:   { pelvis: [0.14, 0.105, 0.102], skirtPelvis: 0.124, waist: [0.155, 0.155, 0.7], ribs: [0.147, 0.166, 0.69], girdle: [0.158, 0.072], trap: [0.042, 0.04], neck: [0.064, 0.054], arm: 1, delt: 1, thigh: 1, calf: 1, glute: 1, chest: null },
   man:   { pelvis: [0.143, 0.105, 0.104], skirtPelvis: 0.13, waist: [0.156, 0.158, 0.7], ribs: [0.158, 0.183, 0.7], girdle: [0.17, 0.079], trap: [0.05, 0.046], neck: [0.071, 0.061], arm: 1.13, delt: 1.12, thigh: 1.04, calf: 1.1, glute: 1, chest: { at: [0.072, 0.462, 0.072], r: [0.088, 0.062, 0.05] } },
   woman: { pelvis: [0.15, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.142, 0.122, 0.72], ribs: [0.123, 0.142, 0.72], girdle: [0.142, 0.06], trap: [0.034, 0.032], neck: [0.053, 0.046], arm: 0.85, delt: 0.86, thigh: 1, calf: 0.93, glute: 1.08, chest: { at: [0.062, 0.415, 0.066], r: [0.066, 0.064, 0.056] } },
+  // a sporting woman's frame (opt-in, `figure: 'athlete'`): a woman's proportions with a fuller waist, shoulders, arms and neck
+  athlete: { pelvis: [0.148, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.147, 0.138, 0.72], ribs: [0.138, 0.158, 0.71], girdle: [0.155, 0.068], trap: [0.042, 0.04], neck: [0.06, 0.051], arm: 1, delt: 1, thigh: 1.04, calf: 1.04, glute: 1.05, chest: { at: [0.06, 0.418, 0.06], r: [0.062, 0.056, 0.05] } },
 };
 /**
  * `skirt`: no shorts and narrower hips, so nothing stands out past a skirt the game puts on. `tank`: no sleeve standing off the arm.
@@ -106,7 +108,7 @@ function bodyFields(skirt = false, fig = 'any', tank = false, loose = false) {
     cone([0, 0.655, -0.014], [-0.12, 0.585, -0.014], ...D.trap), cone([0, 0.655, -0.014], [0.12, 0.585, -0.014], ...D.trap),
   ];
   if (D.chest) for (const s of [-1, 1]) parts.push(ell([s * D.chest.at[0], D.chest.at[1], D.chest.at[2]], D.chest.r));
-  if (loose) { const top = D.ribs[1] + 0.004, deep = fig === 'woman' ? 0.86 : 0.75; parts.push(flat(cone([0, 0.1, 0.002], [0, 0.45, 0.002], Math.max(0.15, top - 0.026), top), deep)); }
+  if (loose) { const top = D.ribs[1] + 0.004, deep = fig === 'woman' || fig === 'athlete' ? 0.8 : 0.75; parts.push(flat(cone([0, 0.1, 0.002], [0, 0.45, 0.002], Math.max(0.15, top - 0.026), top), deep)); }
   const core = blend(0.045, ...parts);
   const neck = cone([0, 0.58, -0.008], [0, 0.755, 0.004], ...D.neck);
   const trunk = blend(0.025, core, neck);
@@ -271,8 +273,8 @@ const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); ret
 export const smoothGeometry = (part, lite = false) => cached(`${part}${lite ? '-lite' : ''}`, () => ({
   body: () => makeBody(lite ? 0.033 : 0.019, false),
   skirtBody: () => makeBody(lite ? 0.033 : 0.019, true),
-  ...Object.fromEntries(['man', 'woman'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
-  ...Object.fromEntries(['any', 'man', 'woman'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? 0.033 : 0.019, false, fig, false, true)])),
+  ...Object.fromEntries(['man', 'woman', 'athlete'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
+  ...Object.fromEntries(['any', 'man', 'woman', 'athlete'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? 0.033 : 0.019, false, fig, false, true)])),
   head: () => meshField(headField(), [-0.14, -0.14, -0.15], [0.14, 0.15, 0.15], lite ? 0.019 : 0.013),
   face: () => meshField(sculptField(false), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   faceWoman: () => meshField(sculptField(true), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
