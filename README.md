@@ -12,13 +12,13 @@ It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a 
 | Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | v0.23.0 | being upgraded: rules engine, then figures, cameras, stadiums and sound |
 | Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
 
-The current release is **v0.24.0**. The table is as of Dec 29, 2026; a game's `package.json` is the source of truth.
+The current release is **v0.25.0**. The table is as of Dec 29, 2026; a game's `package.json` is the source of truth.
 
 ## Using it
 Depend on a tagged release, and import by path under `src/`:
 
 ```json
-"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.24.0"
+"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.25.0"
 ```
 ```js
 import { forkRng } from '@prime-time/engine/core/rng.js';

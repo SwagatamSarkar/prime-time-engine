@@ -1,5 +1,11 @@
 # Changelog (engine)
 
+## 0.25.0: sporting frames for men and women, each with its own face
+For golf's two tours. Opt-in: a game that does not ask for them looks as it did on 0.24.0.
+- **`setKit({ figure: 'athlete' | 'athleteMan' })`** on the smooth build: a woman's and a man's sporting frame, with a lower, smoother shoulder, closer sleeves and cleaner legs than `'woman'` and `'man'`.
+- With `face: 'sculpted'` each has its own head and painted features: a tapered chin, small nose, larger eyes, lashes and fuller lips; or a broad jaw, a heavier brow ridge and straight brows.
+- Not verified: a real phone or GPU, how they look in motion, running and strokes (golf shows a standing swing), tennis, baseball or cricket on this version.
+
 ## 0.24.0: cricket gear on the rig
 Opt-in: a game that uses none of it looks as it did on 0.23.0.
 - **`figure/gear.js`** (new): batting pads, batting and keeper gloves, and a helmet with an open grille.

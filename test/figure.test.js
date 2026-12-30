@@ -236,3 +236,13 @@ test('pads, gloves and a helmet are opt-in, follow the joints and free cleanly (
   assert.ok(f.body.children.filter((c) => c.isGroup).every((c) => !c.visible));
   f.dispose(); assert.equal(scene.children.length, 0);
 });
+
+test('v0.25: the sporting frames have bodies and faces of their own, and the classic ones come back', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, {});
+  const shapes = () => { const out = []; scene.traverse((o) => { if (o.isMesh && o.visible) out.push(o.geometry.attributes.position.count); }); return out.sort((a, b) => a - b).join(); };
+  const wear = (figure) => { f.setKit({ build: 'smooth', face: 'sculpted', figure }); f.update(pose()); finiteScene(scene); return shapes(); };
+  const woman = wear('woman'), man = wear('man'), athlete = wear('athlete'), athleteMan = wear('athleteMan');
+  assert.equal(new Set([woman, man, athlete, athleteMan]).size, 4);
+  assert.equal(wear('woman'), woman);
+  assert.equal(wear('man'), man);
+});
