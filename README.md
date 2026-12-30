@@ -8,7 +8,7 @@ It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a 
 | Game | Repo | Play | Engine pin | State |
 | --- | --- | --- | --- | --- |
 | Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | v0.23.0 | feature-frozen: bug fixes only |
-| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | v0.22.0 | open: men's and women's tours in progress (the move to v0.25.0 comes with the new golfers) |
+| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | v0.25.0 | open: men's and women's tours in progress |
 | Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | v0.24.0 | being upgraded: more ballparks, then sound and calls |
 | Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
 
