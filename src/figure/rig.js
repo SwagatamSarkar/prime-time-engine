@@ -762,7 +762,7 @@ export function createFigure(scene, {
   function setKit({ shirt: s, pants: p, skin: k, hair: hr, trim: tr, number: n, name: nm, beard: bd, numColor, hairStyle, stubble: stb, brow, eyeGap, noseSize, mouth: mth, height, girth, headwear, beardStyle, sponsor: sp, pattern, sleeves, wristbands, legwear, shirtTrim, hands, build, figure, neck: nk, design, socks, fit, face, eyes: eyeColor, capColor, pads, gloves: gloveKind, helmetColor } = {}) {
     if (face !== undefined) faceKind = face === 'sculpted' ? 'sculpted' : 'classic';
     if (fit !== undefined) fitKind = fit === 'loose' ? 'loose' : 'fitted';
-    if (figure !== undefined) figKind = figure === 'man' || figure === 'woman' ? figure : 'any';
+    if (figure !== undefined) figKind = ['man', 'woman', 'athlete', 'athleteMan'].includes(figure) ? figure : 'any';
     if (nk !== undefined) neckKind = nk; if (design !== undefined) designNow = Number(design) || 0; if (socks !== undefined) sockTop = socks === 'ankle' ? -0.845 : -0.775;
     if (hands !== undefined) setHands(hands);
     if (legwear !== undefined) { legKind = legwear; setLegwear(legwear); }
@@ -840,9 +840,9 @@ export function createFigure(scene, {
    */
   function dressFace(on) {
     const sm = smooth; if (!sm) return;
-    const part = figKind === 'woman' ? 'faceWoman' : 'face';
+    const part = figKind === 'athlete' ? 'faceAthlete' : figKind === 'athleteMan' ? 'faceAthleteMan' : figKind === 'woman' ? 'faceWoman' : 'face';
     if (on && !sculpt) {
-      const uniforms = { uBrow: { value: new THREE.Vector2(0, 0) }, uLid: { value: 1 }, uSmile: { value: 0.12 }, uOpen: { value: 0 }, uStubble: { value: 0 }, uWoman: { value: 0 }, uHairC: { value: matHair.color }, uBrowC: { value: matBrow.color }, uIris: { value: irisNow } };
+      const uniforms = { uBrow: { value: new THREE.Vector2(0, 0) }, uLid: { value: 1 }, uSmile: { value: 0.12 }, uOpen: { value: 0 }, uStubble: { value: 0 }, uWoman: { value: 0 }, uSport: { value: 0 }, uHairC: { value: matHair.color }, uBrowC: { value: matBrow.color }, uIris: { value: irisNow } };
       const mat = paintFace(new THREE.MeshLambertMaterial(), uniforms, softShader(0.12)); mat.color = matSkin.color; mat.userData.soft = true;
       const { crown, peak } = capParts(), cap2 = new THREE.Group();
       const crownMesh = cast(new THREE.Mesh(crown, matShirt)), peakMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); peakMat.color = matTrim.color; addRim(peakMat, 0.12);
@@ -857,7 +857,8 @@ export function createFigure(scene, {
     if (!on) { [e.hi, e.lo, e.mkLo] = sculpt.was.geo; sculpt.part = null; }
     if (lodNow >= 1 && !e.lo) e.lo = e.mkLo();
     sm.skull.geometry = lodNow >= 1 ? e.lo : e.hi; sm.skull.material = on ? sculpt.mat : matSkin;
-    sculpt.uniforms.uWoman.value = figKind === 'woman' ? 1 : 0;
+    sculpt.uniforms.uWoman.value = figKind === 'woman' || figKind === 'athlete' ? 1 : 0;
+    sculpt.uniforms.uSport.value = figKind === 'athlete' || figKind === 'athleteMan' ? 1 : 0;
     if (on === sculpt.on) return;
     sculpt.on = on; eyes.visible = brows.visible = !on; mouth.visible = detailOn && !on;
     hairExtra.geometry = on ? sculpt.extra() : hairGeo[hairStyle];
