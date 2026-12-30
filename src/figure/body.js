@@ -92,7 +92,7 @@ const FIG = {
   man:   { pelvis: [0.143, 0.105, 0.104], skirtPelvis: 0.13, waist: [0.156, 0.158, 0.7], ribs: [0.158, 0.183, 0.7], girdle: [0.17, 0.079], trap: [0.05, 0.046], neck: [0.071, 0.061], arm: 1.13, delt: 1.12, thigh: 1.04, calf: 1.1, glute: 1, chest: { at: [0.072, 0.462, 0.072], r: [0.088, 0.062, 0.05] } },
   woman: { pelvis: [0.15, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.142, 0.122, 0.72], ribs: [0.123, 0.142, 0.72], girdle: [0.142, 0.06], trap: [0.034, 0.032], neck: [0.053, 0.046], arm: 0.85, delt: 0.86, thigh: 1, calf: 0.93, glute: 1.08, chest: { at: [0.062, 0.415, 0.066], r: [0.066, 0.064, 0.056] } },
   // a sporting woman's frame (opt-in, `figure: 'athlete'`): a woman's proportions with a fuller waist, shoulders, arms and neck
-  athlete: { pelvis: [0.148, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.147, 0.138, 0.72], ribs: [0.138, 0.158, 0.71], girdle: [0.155, 0.068], trap: [0.042, 0.04], neck: [0.06, 0.051], arm: 1, delt: 1, thigh: 1.04, calf: 1.04, glute: 1.05, chest: { at: [0.06, 0.418, 0.06], r: [0.062, 0.056, 0.05] } },
+  athlete: { pelvis: [0.148, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.147, 0.138, 0.72], ribs: [0.138, 0.158, 0.71], girdle: [0.155, 0.068], trap: [0.042, 0.04], neck: [0.06, 0.051], arm: 1, delt: 1, thigh: 1.04, calf: 1.04, glute: 1.05, chest: { at: [0.056, 0.42, 0.05], r: [0.062, 0.054, 0.048] } },
 };
 /**
  * `skirt`: no shorts and narrower hips, so nothing stands out past a skirt the game puts on. `tank`: no sleeve standing off the arm.
