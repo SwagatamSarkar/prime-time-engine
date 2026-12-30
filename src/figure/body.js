@@ -91,8 +91,10 @@ const FIG = {
   any:   { pelvis: [0.14, 0.105, 0.102], skirtPelvis: 0.124, waist: [0.155, 0.155, 0.7], ribs: [0.147, 0.166, 0.69], girdle: [0.158, 0.072], trap: [0.042, 0.04], neck: [0.064, 0.054], arm: 1, delt: 1, thigh: 1, calf: 1, glute: 1, chest: null },
   man:   { pelvis: [0.143, 0.105, 0.104], skirtPelvis: 0.13, waist: [0.156, 0.158, 0.7], ribs: [0.158, 0.183, 0.7], girdle: [0.17, 0.079], trap: [0.05, 0.046], neck: [0.071, 0.061], arm: 1.13, delt: 1.12, thigh: 1.04, calf: 1.1, glute: 1, chest: { at: [0.072, 0.462, 0.072], r: [0.088, 0.062, 0.05] } },
   woman: { pelvis: [0.15, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.142, 0.122, 0.72], ribs: [0.123, 0.142, 0.72], girdle: [0.142, 0.06], trap: [0.034, 0.032], neck: [0.053, 0.046], arm: 0.85, delt: 0.86, thigh: 1, calf: 0.93, glute: 1.08, chest: { at: [0.062, 0.415, 0.066], r: [0.066, 0.064, 0.056] } },
-  // a sporting woman's frame (opt-in, `figure: 'athlete'`): a woman's proportions with a fuller waist, shoulders, arms and neck
-  athlete: { pelvis: [0.148, 0.11, 0.108], skirtPelvis: 0.134, waist: [0.147, 0.138, 0.72], ribs: [0.138, 0.158, 0.71], girdle: [0.155, 0.068], trap: [0.042, 0.04], neck: [0.06, 0.051], arm: 1, delt: 1, thigh: 1.04, calf: 1.04, glute: 1.05, chest: { at: [0.056, 0.42, 0.05], r: [0.062, 0.054, 0.048] } },
+  // sporting frames (opt-in, `figure: 'athlete'` and `'athleteMan'`): smoother shoulders, closer sleeves (`sleeve`) and cleaner legs.
+  // `athlete` is a woman's proportions with a fuller waist, arms and neck; `athleteMan` a man's with less padding on the shoulders.
+  athlete: { pelvis: [0.146, 0.11, 0.106], skirtPelvis: 0.132, waist: [0.143, 0.134, 0.72], ribs: [0.136, 0.154, 0.71], girdle: [0.148, 0.062], trap: [0.04, 0.038], neck: [0.058, 0.05], arm: 0.95, delt: 0.72, sleeve: 0.86, thigh: 1.02, calf: 0.86, glute: 1.02, chest: { at: [0.056, 0.42, 0.05], r: [0.062, 0.054, 0.048] } },
+  athleteMan: { pelvis: [0.14, 0.105, 0.1], skirtPelvis: 0.128, waist: [0.147, 0.152, 0.7], ribs: [0.151, 0.175, 0.69], girdle: [0.163, 0.068], trap: [0.048, 0.042], neck: [0.068, 0.058], arm: 1.04, delt: 0.8, sleeve: 0.86, thigh: 1, calf: 0.9, glute: 0.98, chest: { at: [0.07, 0.462, 0.066], r: [0.086, 0.058, 0.044] } },
 };
 /**
  * `skirt`: no shorts and narrower hips, so nothing stands out past a skirt the game puts on. `tank`: no sleeve standing off the arm.
@@ -104,7 +106,7 @@ function bodyFields(skirt = false, fig = 'any', tank = false, loose = false) {
     ell([0, 0.01, -0.006], [skirt ? D.skirtPelvis : D.pelvis[0], D.pelvis[1], D.pelvis[2]]),                       // pelvis
     flat(cone([0, 0.04, 0], [0, 0.25, 0], D.waist[0], D.waist[1]), D.waist[2]),           // waist
     flat(cone([0, 0.3, 0], [0, 0.46, 0], D.ribs[0], D.ribs[1]), D.ribs[2]),           // ribs and chest
-    cone([-D.girdle[0], 0.555, -0.008], [D.girdle[0], 0.555, -0.008], D.girdle[1], D.girdle[1]), // shoulder girdle
+    cone([-D.girdle[0], D.sleeve ? 0.542 : 0.555, -0.008], [D.girdle[0], D.sleeve ? 0.542 : 0.555, -0.008], D.girdle[1], D.girdle[1]), // shoulder girdle (set lower on the sporting frames, for a sloping shoulder line)
     cone([0, 0.655, -0.014], [-0.12, 0.585, -0.014], ...D.trap), cone([0, 0.655, -0.014], [0.12, 0.585, -0.014], ...D.trap),
   ];
   if (D.chest) for (const s of [-1, 1]) parts.push(ell([s * D.chest.at[0], D.chest.at[1], D.chest.at[2]], D.chest.r));
@@ -118,7 +120,7 @@ function bodyFields(skirt = false, fig = 'any', tank = false, loose = false) {
       cone(S, E, 0.066 * a, 0.043 * a), ell(along(S, d, 0.045), [0.068 * q, 0.072 * q, 0.068 * q]), cone(along(S, d, 0.12), along(S, d, 0.24), 0.053 * a, 0.045 * a),
       cone(E, H, 0.047 * a, 0.031 * (0.5 + 0.5 * a)), cone(along(E, d, 0.05), along(E, d, 0.15), 0.054 * a, 0.043 * a));
     const end = loose ? LOOSE.sleeve : SLEEVE;
-    const tube = cone(along(S, d, -0.01), along(S, d, end), 0.076 * (0.35 + 0.65 * a), (loose ? 0.0615 : 0.061) * (0.2 + 0.8 * a));
+    const k = D.sleeve ?? 1, tube = cone(along(S, d, D.sleeve ? 0.028 : -0.01), along(S, d, end), 0.076 * (0.35 + 0.65 * a) * k * (D.sleeve ? 0.84 : 1), (loose ? 0.0615 : 0.061) * (0.2 + 0.8 * a) * (0.5 + 0.5 * k));
     const sleeve = (x, y, z) => Math.max(tube(x, y, z), (x - S[0]) * d[0] + (y - S[1]) * d[1] - end);
     return { f: tank ? flesh : (x, y, z) => Math.min(flesh(x, y, z), sleeve(x, y, z)), s: (x, y, z) => (x - S[0]) * d[0] + (y - S[1]) * d[1] };
   };
@@ -198,15 +200,15 @@ const headField = () => blend(0.028,
 
 /** v0.22 the sculpted head (`setKit({ face: 'sculpted' })`): brow ridge, sockets with eyeballs, cheekbones, a bridge and nostrils, lips, a chin and shaped ears. */
 export const EYE = { x: 0.0405, y: 0.008 }, MOUTH_Y = -0.064;
-const sculptField = (woman) => {
-  const j = woman ? 0.86 : 1, n = woman ? 0.86 : 1;
+// `j` scales the jaw and chin, `n` the nose, `ridge` is the brow ridge; the sporting frames push the two apart
+const sculptField = (woman, j = woman ? 0.86 : 1, n = woman ? 0.86 : 1, ridge = woman ? 0.0105 : 0.0135) => {
   const two = (f) => [f(-1), f(1)];
   const skull = blend(0.03,
     ell([0, 0.02, -0.012], [0.109, 0.122, 0.121]), ell([0, -0.02, 0.018], [0.091, 0.106, 0.088]),
     ...two((s) => cone([s * 0.056 * j, -0.05, 0.02], [s * 0.017 * j, -0.098, 0.07], 0.034, 0.024 * j)), ell([0, -0.1, 0.076], [0.026 * j, 0.019, 0.02]));
   const detail = blend(0.014, skull,
     ...two((s) => ell([s * 0.05, -0.02, 0.071], [0.03, 0.024, 0.02])),                         // cheekbones
-    ...two((s) => cone([s * 0.018, 0.031, 0.097], [s * 0.056, 0.031, 0.078], woman ? 0.0105 : 0.0135, 0.011)), // brow ridge
+    ...two((s) => cone([s * 0.018, 0.031, 0.097], [s * 0.056, 0.031, 0.078], ridge, 0.011)), // brow ridge
     cone([0, 0.022, 0.099], [0, -0.024, 0.1235], 0.0085 * n, 0.0125 * n),                          // bridge to tip
     ell([0, MOUTH_Y, 0.093], [0.027, 0.013, 0.0145]));                                              // the lips' mound
   const wings = blend(0.007, detail, ...two((s) => ell([s * 0.0115 * n, -0.0315, 0.1125], [0.0082 * n, 0.0068, 0.0095])));
@@ -273,11 +275,13 @@ const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); ret
 export const smoothGeometry = (part, lite = false) => cached(`${part}${lite ? '-lite' : ''}`, () => ({
   body: () => makeBody(lite ? 0.033 : 0.019, false),
   skirtBody: () => makeBody(lite ? 0.033 : 0.019, true),
-  ...Object.fromEntries(['man', 'woman', 'athlete'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
-  ...Object.fromEntries(['any', 'man', 'woman', 'athlete'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? 0.033 : 0.019, false, fig, false, true)])),
+  ...Object.fromEntries(['man', 'woman', 'athlete', 'athleteMan'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
+  ...Object.fromEntries(['any', 'man', 'woman', 'athlete', 'athleteMan'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? 0.033 : 0.019, false, fig, false, true)])),
   head: () => meshField(headField(), [-0.14, -0.14, -0.15], [0.14, 0.15, 0.15], lite ? 0.019 : 0.013),
   face: () => meshField(sculptField(false), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   faceWoman: () => meshField(sculptField(true), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
+  faceAthlete: () => meshField(sculptField(true, 0.7, 0.72, 0.008), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
+  faceAthleteMan: () => meshField(sculptField(false, 1.2, 1.12, 0.0165), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   hair: () => meshField(hairField(), [-0.15, -0.11, -0.16], [0.15, 0.17, 0.15], lite ? 0.019 : 0.013),
   hand: () => meshField(handField(), [-0.07, -0.06, -0.045], [0.075, 0.13, 0.085], lite ? 0.013 : 0.009),
   shoe: () => meshField(shoeField(), [-0.08, -0.065, -0.15], [0.08, 0.11, 0.17], lite ? 0.018 : 0.012),
@@ -387,7 +391,7 @@ export function paintFace(mat, u, light) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vBind; uniform vec2 uBrow; uniform float uLid, uSmile, uOpen, uStubble, uWoman; uniform vec3 uHairC, uBrowC, uIris;
+        varying vec3 vBind; uniform vec2 uBrow; uniform float uLid, uSmile, uOpen, uStubble, uWoman, uSport; uniform vec3 uHairC, uBrowC, uIris;
         float pixelW = 1e-3;   // the size of a pixel on the head, set once: a derivative of each shape would spike at its corners
         float cover(float d) { float w = pixelW; return 1.0 - smoothstep(-0.7 * w, 0.7 * w, d); }   // 1 inside (d < 0), one pixel of blur`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -405,7 +409,8 @@ export function paintFace(mat, u, light) {
           // the eye: an almond between two lids; closing brings the upper lid down
           vec2 e = vec2(ax - ${EYE.x.toFixed(4)}, y - ${EYE.y.toFixed(4)}); float side = sign(vBind.x);
           float k = clamp(e.x / 0.0205, -1.0, 1.0), slant = 0.0014 * k, arch = 1.0 - k * k;
-          float top = 0.0118 * uLid * pow(arch, 0.7) + slant - 0.004 * (1.0 - min(uLid, 1.0)) * arch, low = -0.0072 * pow(arch, 0.85) + slant;
+          float her = uSport * step(0.5, uWoman), him = uSport - her;
+          float top = 0.0118 * (1.0 + 0.22 * her - 0.14 * him) * uLid * pow(arch, 0.7) + slant - 0.004 * (1.0 - min(uLid, 1.0)) * arch, low = -0.0072 * pow(arch, 0.85) + slant;
           top = max(top, low);
           float eyeD = max(max(e.y - top, low - e.y), abs(e.x) - 0.0205);
           float lidZone = cover(max(max(e.y - top - 0.0068 * pow(arch, 0.6), low - e.y), abs(e.x) - 0.0215)) * front;
@@ -416,20 +421,22 @@ export function paintFace(mat, u, light) {
           vec3 eye = mix(white, iris, cover(ir - 0.0094)); eye = mix(eye, vec3(0.012), cover(ir - 0.0046));
           eye = mix(eye, vec3(1.0), cover(length(vec2(g.x * side, g.y) - vec2(0.0032, 0.0038)) - 0.0021));
           c = mix(c, eye, cover(eyeD) * front);
-          float lash = max(abs(e.y - top - 0.0006) - (uWoman > 0.5 ? 0.0019 : 0.0013) * (0.6 + 0.4 * k), abs(e.x) - (uWoman > 0.5 ? 0.0225 : 0.0208));
+          float lash = max(abs(e.y - top - 0.0006) - ((uWoman > 0.5 ? 0.0019 : 0.0013) + 0.0004 * her - 0.0006 * him) * (0.6 + 0.4 * k + 0.15 * her * max(k, 0.0)), abs(e.x) - (uWoman > 0.5 ? 0.0225 : 0.0208) - 0.0008 * her);
           c = mix(c, uBrowC * 0.45, cover(lash) * front);
           c = mix(c, skin * vec3(0.7, 0.55, 0.52), 0.6 * cover(max(abs(e.y - low + 0.0004) - 0.0006, abs(e.x) - 0.018)) * front);
           // brows: thick by the nose, thin at the temple
-          float bx = (ax - 0.042) / 0.0245, by = y - 0.0355 - uBrow.y - (bx * 0.0245) * -uBrow.x - 0.0042 * (1.0 - bx * bx);
-          float thick = (uWoman > 0.5 ? 0.0024 : 0.0037) * (1.0 - 0.45 * bx) * smoothstep(1.02, 0.7, abs(bx));
+          float bx = (ax - 0.042) / 0.0245, by = y - 0.0355 - uBrow.y - (bx * 0.0245) * -uBrow.x - (0.0042 + 0.0032 * her - 0.0034 * him) * (1.0 - bx * bx) - 0.003 * her + 0.0022 * him;
+          float thick = ((uWoman > 0.5 ? 0.0024 : 0.0037) - 0.0005 * her + 0.0014 * him) * (1.0 - 0.45 * bx) * smoothstep(1.02, 0.7, abs(bx));
           c = mix(c, uBrowC, 0.94 * cover(max(abs(by) - thick, abs(bx) - 1.0)) * front);
           // nostrils
-          c = mix(c, skin * 0.3, 0.8 * cover(length((vec2(ax, y) - vec2(0.0085, -0.0365)) / vec2(1.25, 0.75)) - 0.0028) * front);
+          c = mix(c, skin * mix(vec3(0.3), vec3(0.55, 0.38, 0.34), uSport), mix(0.8, 0.6, uSport) * cover(length((vec2(ax, y) - vec2(0.0085, -0.0365)) / vec2(1.25, 0.75)) - 0.0028) * front);
           // the mouth: lips along a curve, parted by uOpen over teeth
           float half_ = 0.0245 + 0.0095 * max(uSmile, 0.0) + 0.002 * uOpen, m = clamp(vBind.x / half_, -1.0, 1.0), ma = 1.0 - m * m;
           float line = ${MOUTH_Y.toFixed(3)} + 0.0125 * uSmile * (m * m - 0.35), gapUp = 0.0045 * uOpen * pow(ma, 0.6), gapLow = 0.0155 * uOpen * pow(ma, 0.6), my = y - line;
-          float bow = 0.0048 * pow(ma, 0.75) * (1.0 - 0.28 * exp(-m * m * 60.0)) * (1.0 - 0.25 * max(uSmile, 0.0)), under_ = 0.0062 * pow(ma, 0.8) * (1.0 - 0.25 * max(uSmile, 0.0));
-          vec3 lip = mix(skin * vec3(0.86, 0.56, 0.53), vec3(0.62, 0.16, 0.18), uWoman > 0.5 ? 0.45 : 0.06);
+          float bow = 0.0048 * (1.0 + 0.45 * her - 0.3 * him) * pow(ma, 0.75) * (1.0 - 0.28 * exp(-m * m * 60.0)) * (1.0 - 0.25 * max(uSmile, 0.0)), under_ = 0.0062 * (1.0 + 0.4 * her - 0.3 * him) * pow(ma, 0.8) * (1.0 - 0.25 * max(uSmile, 0.0));
+          vec3 lip = mix(skin * vec3(0.86, 0.56, 0.53), vec3(0.62, 0.16, 0.18), uWoman > 0.5 ? 0.45 + 0.3 * her : 0.06 * (1.0 - him));
+          c = mix(c, skin * vec3(1.14, 0.8, 0.8), 0.38 * her * front * exp(-(pow(ax - 0.056, 2.0) + pow(y + 0.028, 2.0)) / 0.00045));  // colour in her cheeks
+          c = mix(c, mix(skin, uHairC, 0.3), 0.55 * him * smoothstep(-0.034, -0.062, y) * front);                                             // a shaved jaw
           float inside = max(max(my - gapUp, -my - gapLow), abs(vBind.x) - half_);
           c = mix(c, lip, 0.85 * cover(max(max(my - gapUp - bow, -my - gapLow - under_), abs(vBind.x) - half_)) * front);
           c = mix(c, skin * 0.8, 0.5 * cover(max(abs(my + gapLow + under_ + 0.0035) - 0.0012, abs(vBind.x) - half_ * 0.5)) * front);  // the shade under the lower lip
