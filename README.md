@@ -5,14 +5,15 @@ The shared engine behind the Prime Time browser sports games, as a versioned pac
 
 It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a peer dependency). No build step, no third-party assets: everything is drawn or synthesised in code.
 
-| Game | Repo | Play | Engine pin | State |
-| --- | --- | --- | --- | --- |
-| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | v0.23.0 | feature-frozen: bug fixes only |
-| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | v0.25.0 | open: men's and women's tours in progress |
-| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | v0.24.0 | being upgraded: more ballparks, then sound and calls |
-| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
+| Game | Repo | Play | Version | Engine pin | State |
+| --- | --- | --- | --- | --- | --- |
+| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | 0.36.1 | v0.23.0 | frozen: bug fixes only |
+| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | 0.30.1 | v0.25.0 | paused: bug fixes; the rest of the roadmap later |
+| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | 0.40.7 | v0.24.0 | upgrade built; a play test, then a freeze |
+| American football | [prime-time-american-football](https://github.com/SwagatamSarkar/prime-time-american-football) | [play](https://swagatamsarkar.github.io/prime-time-american-football/) | 0.7.2 | v0.25.0 | early build: learn to play one drive; no full game yet |
+| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | 9.10.1 | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
 
-The current release is **v0.25.0**. The table is as of Dec 30, 2026; a game's `package.json` is the source of truth.
+The current release is **v0.25.0**. The table is as of Dec 31, 2026; a game's `package.json` is the source of truth.
 
 ## Using it
 Depend on a tagged release, and import by path under `src/`:
