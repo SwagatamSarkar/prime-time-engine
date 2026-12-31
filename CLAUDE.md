@@ -1,5 +1,5 @@
 # Prime Time engine: notes for Claude Code
-This repo is only the engine. Games live in their own repos (tennis, baseball, golf) and pin a tagged release. Read `ENGINE.md`, then `CHANGELOG.md`, then `docs/Prime Time finer output plan.md`.
+This repo is only the engine. Games live in their own repos (tennis, golf, baseball, American football, and cricket for its figures) and pin a tagged release. Read `ENGINE.md`, then `CHANGELOG.md`, then `docs/Prime Time finer output plan.md`.
 
 ## Hard rules
 1. The engine never imports a game or anything outside `src/` except `three` (`npm test` enforces it).
