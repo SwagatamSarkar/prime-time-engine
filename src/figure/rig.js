@@ -20,6 +20,7 @@ function spring(s, target, dt, w, z) {
   const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
   for (let i = 0; i < n; i++) { s.v += (w * w * (target - s.x) - 2 * z * w * s.v) * h; s.x += s.v * h; }
 }
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const clampAbs = (x, m) => Math.max(-m, Math.min(m, x));
 
 // Articulated low-poly human. Torso/head are a normal hierarchy; arms and legs are
@@ -404,7 +405,7 @@ export function createFigure(scene, {
   // v8.6 smoothing: limbs are lathes with a shaped profile (t = 0 at the start joint, 1 at the end joint; the mesh's +y runs
   // start to end, and placeLimb scales y by the segment length), 16 sides, smooth normals.
   // v0.14: `cut` (a profile segment, 0..8) splits the limb's faces into two material groups, so a short sleeve or a pair of shorts can end in a clean ring
-  const SIDES = 16, SIDES_LO = 10; // v0.14: limb sides (was 12), so the seams at shoulder, elbow and knee are smooth; v0.15: a lite figure (setLod 1 or 2) uses SIDES_LO, which pays for the finer art
+  const SIDES = 16, SIDES_LO = 12; // v0.14: limb sides (was 12), so the seams at shoulder, elbow and knee are smooth; v0.15: a lite figure (setLod 1 or 2) uses SIDES_LO, which pays for the finer art
   const detailSwap = []; // v0.15: { m, hi, lo, mkLo }: setLod swaps a mesh between its fine geometry and a coarse one (built on first use)
   const limb = (r, mat, shape, cut = null) => {
     const mk = (sides) => {
@@ -498,21 +499,28 @@ export function createFigure(scene, {
   // v0.15 hands: setKit({ hands: 'fist' }) swaps each mitt (a ball) for a palm with four curled fingers and a thumb, one merged mesh, turned to the forearm.
   // The hand-local frame: +y along the forearm toward the fingertips, +z the way the figure faces, +x toward the thumb side (flipped by scale for a mirrored figure).
   let handsFist = false;
-  const fistGeo = () => merged([
-    at(sph(0.054, 12, 8), 0, 0.02, 0, 1, 1.05, 0.78),
+  const fistGeo = (lite = false) => { const cap = lite ? 1 : 2, round = lite ? 5 : 6; return merged([
+    at(sph(0.054, lite ? 8 : 12, lite ? 6 : 8), 0, 0.02, 0, 1, 1.05, 0.78),
     ...[0, 1, 2, 3].flatMap((i) => { const x = -0.035 + i * 0.023, k = i === 1 || i === 2 ? 1.1 : 0.95; return [
-      at(new THREE.CapsuleGeometry(0.0155, 0.04 * k, 2, 6), x, 0.06 + 0.0276 * k, 0.012 + 0.0169 * k, 1, 1, 1, 0.55),
-      at(new THREE.CapsuleGeometry(0.0145, 0.032 * k, 2, 6), x, 0.115 + 0.002 * k, 0.046 + 0.0275 * k, 1, 1, 1, 1.5)]; }),
-    at(new THREE.CapsuleGeometry(0.017, 0.04, 2, 6), 0.05, 0.021, 0.044, 1, 1, 1, 0.9, 0.25),
-  ]);
+      at(new THREE.CapsuleGeometry(0.0155, 0.04 * k, cap, round), x, 0.06 + 0.0276 * k, 0.012 + 0.0169 * k, 1, 1, 1, 0.55),
+      at(new THREE.CapsuleGeometry(0.0145, 0.032 * k, cap, round), x, 0.115 + 0.002 * k, 0.046 + 0.0275 * k, 1, 1, 1, 1.5)]; }),
+    at(new THREE.CapsuleGeometry(0.017, 0.04, cap, round), 0.05, 0.021, 0.044, 1, 1, 1, 0.9, 0.25),
+  ]); };
   let fistHi = null;
+  /** Give a swapped mesh another shape: `hi` at full detail and `mkLo` for a lite figure (v0.27: a lite hand is still a hand, not a ball). */
+  function reshape(e, hi, mkLo) {
+    if (e.lo) { e.lo.dispose(); e.lo = null; }
+    e.hi = hi; e.mkLo = mkLo;
+    if (lodNow >= 1) e.lo = mkLo();
+    e.m.geometry = lodNow >= 1 ? e.lo : e.hi;
+  }
   function setHands(kind) {
     handsFist = kind === 'fist';
     if (handsFist && !fistHi) fistHi = fistGeo();
     for (const side of ['R', 'L']) {
       const e = detailSwap.find((d) => d.m === parts['hand' + side]);
-      e.ball = e.ball || e.hi; e.hi = handsFist ? fistHi : e.ball; e.lo = e.lo || e.mkLo();
-      e.m.geometry = lodNow >= 1 ? e.lo : e.hi;
+      e.ball ??= e.hi; e.ballLo ??= e.mkLo;
+      reshape(e, handsFist ? fistHi : e.ball, handsFist ? () => fistGeo(true) : e.ballLo);
       if (!handsFist) { e.m.quaternion.identity(); e.m.scale.set(1, 1, 1); }
     }
   }
@@ -596,7 +604,7 @@ export function createFigure(scene, {
     placeLimb(parts['upperArm' + side], S, tmp.E);
     placeLimb(parts['foreArm' + side], tmp.E, tmp.H);
     parts['hand' + side].position.copy(tmp.H);
-    if (handsFist && lodNow === 0) orientHand(side, tmp.E, tmp.H);
+    if (handsFist) orientHand(side, tmp.E, tmp.H);
     jointBalls['elbow' + side].position.copy(tmp.E);
   }
 
@@ -945,8 +953,8 @@ export function createFigure(scene, {
     // hands and shoes change shape in place
     for (const h of sm.hands) {
       const e = detailSwap.find((d) => d.m === parts['hand' + h.s]);
-      if (on) { sm.was ??= {}; sm.was[h.s] = e.hi; e.hi = h.geo; e.lo = e.lo || e.mkLo(); } else if (sm.was) e.hi = sm.was[h.s];
-      e.m.geometry = lodNow >= 1 ? e.lo : e.hi;
+      if (on) { sm.was ??= {}; sm.was[h.s] = { hi: e.hi, mkLo: e.mkLo }; reshape(e, h.geo, () => smoothGeometry('hand', true)); }
+      else if (sm.was) reshape(e, sm.was[h.s].hi, sm.was[h.s].mkLo);
     }
     [shoeR, shoeL].forEach((sh, i) => {
       if (on) { sh.userData.was = [sh.geometry, sh.material]; sh.geometry = sm.shoes[i]; sh.material = sm.shoeMat; }
@@ -956,6 +964,7 @@ export function createFigure(scene, {
     applyBuild();
   }
   const _bm = new THREE.Matrix4();
+  const _bh = new THREE.Vector3(), _bm0 = new THREE.Vector3(), _qh2 = new THREE.Quaternion();
   const _qt = new THREE.Quaternion(), _qu = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qd = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _bd = new THREE.Vector3(), _bn = new THREE.Vector3();
   /** Point the skinned body's bones at the joints the IK just solved. */
   function poseSmooth() {
@@ -967,11 +976,12 @@ export function createFigure(scene, {
       _bm.decompose(b.position, b.quaternion, b.scale); quat.copy(b.quaternion);
     };
     trunk(0, hips, _qh); trunk(1, torso, _qt);
-    const limb2 = (i, a, b, parentDelta, out) => {
+    // `via`, when given, is the turn the shoulder bone has already made from the trunk: the limb goes on from there, so it never takes the long way round.
+    const limb2 = (i, a, b, parentDelta, out, via = parentDelta) => {
       const bind = sm.binds[i].q;
-      _bd.set(0, -1, 0).applyQuaternion(bind).applyQuaternion(parentDelta);       // where the limb would point if it only followed its parent
+      _bd.set(0, -1, 0).applyQuaternion(bind).applyQuaternion(via);              // where the limb would point if it only followed the turn so far
       _bn.subVectors(b, a); const len = _bn.length(); _bn.normalize();
-      _qd.setFromUnitVectors(_bd, _bn).multiply(parentDelta);                    // the parent's turn, then the swing onto the limb
+      _qd.setFromUnitVectors(_bd, _bn).multiply(via);                            // that turn, then the swing onto the limb
       out.copy(_qd);
       _qd.multiply(bind);
       const bindLen = i === 2 || i === 4 ? BIND.upperArm : i === 3 || i === 5 ? BIND.foreArm : i === 6 || i === 8 ? BIND.thigh : BIND.shin;
@@ -979,11 +989,18 @@ export function createFigure(scene, {
     };
     for (const [s, i] of [['R', 2], ['L', 4]]) {
       const j = joints['arm' + (flip ? (s === 'R' ? 'L' : 'R') : s)];
-      limb2(i, j.a, j.b, _qt, _qu);
-      // the shoulder bone: at the joint, half way between the trunk's turn and the upper arm's
-      const n = s === 'R' ? 10 : 11, o = sm.bones[n];
-      o.position.copy(j.a); o.quaternion.copy(_qt).slerp(_qu, 0.5).multiply(sm.binds[n].q); o.scale.set(g * h, h, g * h);
+      // the shoulder bone: at the joint, half way between the bind pose (against the trunk) and where the upper arm now points. An arm raised
+      // across the body points almost straight away from its bind pose, where "half way" has no answer of its own: it is taken forward and out.
+      const n = s === 'R' ? 10 : 11, o = sm.bones[n], bind = sm.binds[n].q;
+      _bd.set(0, -1, 0).applyQuaternion(bind);
+      _bm0.set(s === 'R' ? -0.35 : 0.35, 0.1, 1).normalize().applyQuaternion(_qt);
+      _bd.applyQuaternion(_qt); _bn.subVectors(j.b, j.a).normalize();
+      const away = clamp01((-_bd.dot(_bn) - 0.2) / 0.8);
+      _bh.addVectors(_bd, _bn).addScaledVector(_bm0, 1.2 * away).normalize();
+      _qh2.setFromUnitVectors(_bd, _bh).multiply(_qt);
+      o.position.copy(j.a); o.quaternion.copy(_qh2).multiply(bind); o.scale.set(g * h, h, g * h);
       o.matrixWorld.compose(o.position, o.quaternion, o.scale);
+      limb2(i, j.a, j.b, _qt, _qu, _qh2);
       limb2(i + 1, j.b, j.c, _qu, _qf);
     }
     for (const [s, i] of [['R', 6], ['L', 8]]) {
@@ -1029,9 +1046,9 @@ export function createFigure(scene, {
   }
   // v0.13 level of detail, per figure (setCharacterDetail is the global quality tier; this is how many nodes a figure is).
   //  0 full (the default). 1 lite: no trim, hoops, plackets, cuffs, wristbands, shirt back, sponsor, pattern, collar, ears, nose, catchlights or
-  //  turban (23 nodes fewer: 74 to 51). 2 minimal: also no face (eyes, brows, mouth, stubble), no elbow or knee balls, and the figure casts no shadow
-  //  (12 more: 39). Parts are taken out of the scene graph, so they cost nothing to update or draw; a level 0 call puts them back.
-  const lodMore = [eyes, brows, mouth, stubble, ...Object.values(jointBalls)];
+  //  turban (23 nodes fewer: 74 to 51). 2 minimal: also no face (eyes, brows, mouth, stubble), and the figure casts no shadow (8 more: 43). Elbows and
+  //  knees stay (v0.27): without them a far figure's limbs break at the joint. Parts are taken out of the scene graph, so they cost nothing to update or draw; a level 0 call puts them back.
+  const lodMore = [eyes, brows, mouth, stubble];
   const lodAll = [...lodFine.map((o) => ({ o, lvl: 1, parent: o.parent })), ...lodMore.map((o) => ({ o, lvl: 2, parent: o.parent }))];
   const lodShadow = [];
   root.traverse((o) => { if (o.isMesh && o.castShadow) lodShadow.push(o); });
@@ -1057,7 +1074,7 @@ export function createFigure(scene, {
   function dispose() {
     rigDetail.delete(setDetail); setLod(0); // put every part back so it is freed with the rest
     for (const e of detailSwap) { e.lo?.dispose(); e.ball?.dispose(); e.hi?.dispose(); }
-    if (smooth) { smooth.mesh.skeleton.dispose(); smooth.shoeMat.dispose(); for (const g of [...Object.values(smooth.bodies), ...smooth.shoes, ...smooth.hands.map((h) => h.geo), ...Object.values(smooth.was || {})]) g.dispose(); }
+    if (smooth) { smooth.mesh.skeleton.dispose(); smooth.shoeMat.dispose(); for (const g of [...Object.values(smooth.bodies), ...smooth.shoes, ...smooth.hands.map((h) => h.geo), ...Object.values(smooth.was || {}).map((w) => w.hi)]) g.dispose(); }
     if (sculpt) { sculpt.mat.dispose(); for (const g of Object.values(sculpt.made)) g.dispose(); sculpt.cap.traverse((o) => { o.geometry?.dispose(); }); for (const g of sculpt.was.geo) g?.dispose?.(); }
     if (gear.mats) for (const mt of Object.values(gear.mats)) if (mt !== matTrim) mt.dispose(); // some may never have been worn
     scene.remove(root, body);

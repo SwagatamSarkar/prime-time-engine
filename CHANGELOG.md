@@ -1,5 +1,15 @@
 # Changelog (engine)
 
+## 0.27.0: the shoulder at the top of a swing, and far figures that read as people
+- **The stubbed shoulder.** An arm raised across the body points almost straight away from its bind pose, where the shortest turn has no settled axis, so the half-turned shoulder bone pointed wherever the numbers fell. It now turns through a point forward and out, and the skin weights are evened out across the shoulder, which also removes a toothed edge.
+- **Lite hands were balls.** `setLod(1)` and `setLod(2)` drew a sphere for each hand; they now draw a hand (smooth and classic builds), turned with the forearm.
+- **Rounder lite meshes:** the smooth body's lite cell is 0.027 m (was 0.033) and coarse vertices are put back on the surface; classic limbs have 12 sides (was 10).
+- **`setLod(2)` keeps the elbow and knee balls** (classic and athletic builds), so a far limb does not break at the joint: 43 nodes, was 39.
+- **Cost per smooth figure (baseball fielder kit):** level 1 14,222 to 18,662 triangles, level 2 13,406 to 17,846; draw calls unchanged (15 and 10). Level 0 unchanged at 36,188 and 12.
+- No API changes.
+- Still there: a rounded lump behind the shoulder when an arm is held straight across the chest.
+- Not verified: a real phone or GPU, or how it looks in motion.
+
 ## 0.26.0: rounder shoulders on the smooth body
 - **Two shoulder bones (`shoulderR`, `shoulderL`)** turn half as far as the upper arm does from the trunk, and the trunk now blends to the arm through them over a wider span. A raised or overhead arm keeps a rounder shoulder instead of a stubbed, notched one.
 - **Changes an existing look (smooth build only):** every smooth figure picks this up. The public API and the `classic` and `athletic` builds are unchanged.
