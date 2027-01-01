@@ -28,7 +28,7 @@ const flat = (f, s) => (x, y, z) => f(x, y, z / s) * s;
 const blend = (k, ...fs) => (x, y, z) => { let d = fs[0](x, y, z); for (let i = 1; i < fs.length; i++) d = smin(d, fs[i](x, y, z), k); return d; };
 
 /** Surface nets over the box [lo, hi] with cells of side `h`: one vertex per cell the surface crosses, smooth normals from the field. */
-export function meshField(f, lo, hi, h) {
+export function meshField(f, lo, hi, h, snap = false) {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1);
   const [nx, ny, nz] = n, v = new Float32Array(nx * ny * nz);
   const at = (i, j, k) => i + nx * (j + ny * k);
@@ -49,7 +49,12 @@ export function meshField(f, lo, hi, h) {
       const t = d0 / (d0 - d1); sx += p[0] + (a === 0 ? t : 0); sy += p[1] + (a === 1 ? t : 0); sz += p[2] + (a === 2 ? t : 0); c++;
     }
     if (!c) continue;
-    const x = lo[0] + (sx / c) * h, y = lo[1] + (sy / c) * h, z = lo[2] + (sz / c) * h;
+    let x = lo[0] + (sx / c) * h, y = lo[1] + (sy / c) * h, z = lo[2] + (sz / c) * h;
+    if (snap) { // a coarse mesh: put the vertex back on the surface, or a thin limb shrinks and shows its facets
+      const d = f(x, y, z), dx = f(x + e, y, z) - f(x - e, y, z), dy = f(x, y + e, z) - f(x, y - e, z), dz = f(x, y, z + e) - f(x, y, z - e), n2 = Math.hypot(dx, dy, dz) || 1;
+      const step = Math.max(-0.5 * h, Math.min(0.5 * h, d));
+      x -= (dx / n2) * step; y -= (dy / n2) * step; z -= (dz / n2) * step;
+    }
     cell[at(i, j, k)] = pos.length / 3; pos.push(x, y, z);
     const gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1;
     nor.push(gx / l, gy / l, gz / l);
@@ -146,7 +151,30 @@ function bodyFields(skirt = false, fig = 'any', tank = false, loose = false) {
 export const BONES = ['pelvis', 'chest', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'thighL', 'shinL', 'shoulderR', 'shoulderL'];
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
-function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
+/**
+ * Even the skin weights out across the shoulders (v0.27): each vertex there takes some of its neighbours' weights, a few times over, so a
+ * raised arm bends the surface over a span of about 4 cm instead of tearing it into teeth between one vertex and the next.
+ */
+function smoothShoulders(g, weights, h) {
+  const P = g.attributes.position, idx = g.index.array, n = BONES.length;
+  const near = (i) => Math.hypot(Math.abs(P.getX(i)) - BIND.shoulder, P.getY(i) - BIND.shoulderY) < 0.17;
+  const next = new Map();
+  for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = idx[t + k], b = idx[t + ((k + 1) % 3)];
+    for (const [u, v] of [[a, b], [b, a]]) if (near(u)) { if (!next.has(u)) next.set(u, new Set()); next.get(u).add(v); }
+  }
+  const passes = Math.round((0.04 / h) ** 2 * 2), sum = new Float32Array(n);
+  for (let pass = 0; pass < passes; pass++) {
+    const was = weights.slice();
+    for (const [i, around] of next) {
+      sum.fill(0);
+      for (const j of around) for (let b = 0; b < n; b++) sum[b] += was[j * n + b];
+      for (let b = 0; b < n; b++) weights[i * n + b] = 0.5 * was[i * n + b] + (0.5 * sum[b]) / around.size;
+    }
+  }
+}
+
+function makeBody(h, skirt, fig = 'any', tank = false, loose = false, snap = false) {
   const F = bodyFields(skirt, fig, tank, loose);
   // left and right never blend into each other, only into the trunk
   const whole = (x, y, z) => {
@@ -154,9 +182,10 @@ function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
     const legs = Math.min(smin(c, F.legR(x, y, z), 0.03), smin(c, F.legL(x, y, z), 0.03));
     return Math.min(legs, smin(c, F.armR.f(x, y, z), 0.03), smin(c, F.armL.f(x, y, z), 0.03));
   };
-  const g = meshField(whole, [-0.76, -0.985, -0.17], [0.76, 0.84, 0.17], h);
+  const g = meshField(whole, [-0.76, -0.985, -0.17], [0.76, 0.84, 0.17], h, snap);
   const P = g.attributes.position, N = g.attributes.normal, count = P.count;
   const skinI = new Uint16Array(count * 4), skinW = new Float32Array(count * 4), paint = new Float32Array(count * 4), ao = new Float32Array(count);
+  const weights = new Float32Array(count * BONES.length);
   for (let i = 0; i < count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), side = x < 0 ? 'R' : 'L';
     const dc = F.trunk(x, y, z), arm = F['arm' + side], da = arm.f(x, y, z), dl = F['leg' + side](x, y, z);
@@ -174,8 +203,7 @@ function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
     w[B['thigh' + side]] = wl * (1 - ws); w[B['shin' + side]] = wl * ws;
     const rest = Math.max(0, 1 - 2 * wa - wl), wc = ramp(0.01, 0.24, y);
     w[B.chest] = rest * wc; w[B.pelvis] = rest * (1 - wc);
-    const best = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = best.reduce((t, b) => t + w[b], 0) || 1;
-    best.forEach((b, k) => { skinI[i * 4 + k] = b; skinW[i * 4 + k] = w[b] / sum; });
+    weights.set(w, i * BONES.length);
     // what the kit is painted from: along the arm, the trunk's shirt field (below zero is shirt), height for shorts and socks, arm or not
     let neckline = Math.min(y - 0.628 + z * 0.22, 0.084 - Math.hypot(x, z + 0.006));
     if (fig === 'woman') neckline = Math.max(y - 0.6, z > 0 ? y - (0.532 + 5.2 * x * x) : y - (0.592 + 1.5 * x * x));   // a scoop in front, higher at the back
@@ -186,6 +214,12 @@ function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
     let occ = 0;
     for (const [r, k] of [[0.025, 0.6], [0.06, 0.4]]) occ += k * clamp01(1 - whole(x + N.getX(i) * r, y + N.getY(i) * r, z + N.getZ(i) * r) / r);
     ao[i] = 1 - 0.55 * occ;
+  }
+  smoothShoulders(g, weights, h);
+  for (let i = 0; i < count; i++) {
+    const w = weights.subarray(i * BONES.length, (i + 1) * BONES.length);
+    const best = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = best.reduce((t, b) => t + w[b], 0) || 1;
+    best.forEach((b, k) => { skinI[i * 4 + k] = b; skinW[i * 4 + k] = w[b] / sum; });
   }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinI, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinW, 4));
@@ -272,22 +306,23 @@ const shoeField = () => {
 
 /** The name of a body: `fig` 'man', 'woman' or 'any', in a skirt (no shorts shape) or not, sleeveless or not; or in the loose fit, which has a shirt and trousers of its own. */
 export const bodyPart = (fig, skirt, tank, loose = false) => (loose ? `${fig}Loose` : fig === 'any' ? (skirt ? 'skirtBody' : 'body') : `${fig}${skirt ? 'Skirt' : ''}${tank ? 'Tank' : ''}`);
+const LITE = 0.027;   // the cell of a lite body (v0.27; 0.033 before, which left limbs about eight facets round)
 const cache = new Map();
 const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key).clone(); };
 /** Geometry for one part. `lite` is the coarser mesh a lite or minimal figure draws. */
 export const smoothGeometry = (part, lite = false) => cached(`${part}${lite ? '-lite' : ''}`, () => ({
-  body: () => makeBody(lite ? 0.033 : 0.019, false),
-  skirtBody: () => makeBody(lite ? 0.033 : 0.019, true),
-  ...Object.fromEntries(['man', 'woman', 'athlete', 'athleteMan'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? 0.033 : 0.019, !!skirt, fig, !!tank)])))),
-  ...Object.fromEntries(['any', 'man', 'woman', 'athlete', 'athleteMan'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? 0.033 : 0.019, false, fig, false, true)])),
-  head: () => meshField(headField(), [-0.14, -0.14, -0.15], [0.14, 0.15, 0.15], lite ? 0.019 : 0.013),
+  body: () => makeBody(lite ? LITE : 0.019, false, 'any', false, false, lite),
+  skirtBody: () => makeBody(lite ? LITE : 0.019, true, 'any', false, false, lite),
+  ...Object.fromEntries(['man', 'woman', 'athlete', 'athleteMan'].flatMap((fig) => [0, 1].flatMap((skirt) => [0, 1].map((tank) => [bodyPart(fig, skirt, tank), () => makeBody(lite ? LITE : 0.019, !!skirt, fig, !!tank, false, lite)])))),
+  ...Object.fromEntries(['any', 'man', 'woman', 'athlete', 'athleteMan'].map((fig) => [bodyPart(fig, false, false, true), () => makeBody(lite ? LITE : 0.019, false, fig, false, true, lite)])),
+  head: () => meshField(headField(), [-0.14, -0.14, -0.15], [0.14, 0.15, 0.15], lite ? 0.019 : 0.013, lite),
   face: () => meshField(sculptField(false), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   faceWoman: () => meshField(sculptField(true), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   faceAthlete: () => meshField(sculptField(true, 0.7, 0.72, 0.008), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   faceAthleteMan: () => meshField(sculptField(false, 1.2, 1.12, 0.0165), [-0.14, -0.14, -0.15], [0.14, 0.16, 0.15], lite ? 0.016 : 0.0088),
   hair: () => meshField(hairField(), [-0.15, -0.11, -0.16], [0.15, 0.17, 0.15], lite ? 0.019 : 0.013),
-  hand: () => meshField(handField(), [-0.07, -0.06, -0.045], [0.075, 0.13, 0.085], lite ? 0.013 : 0.009),
-  shoe: () => meshField(shoeField(), [-0.08, -0.065, -0.15], [0.08, 0.11, 0.17], lite ? 0.018 : 0.012),
+  hand: () => meshField(handField(), [-0.07, -0.06, -0.045], [0.075, 0.13, 0.085], lite ? 0.012 : 0.009, lite),
+  shoe: () => meshField(shoeField(), [-0.08, -0.065, -0.15], [0.08, 0.11, 0.17], lite ? 0.018 : 0.012, lite),
 }[part]()));
 
 /**

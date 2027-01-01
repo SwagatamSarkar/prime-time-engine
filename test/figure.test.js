@@ -246,3 +246,25 @@ test('v0.25: the sporting frames have bodies and faces of their own, and the cla
   assert.equal(wear('woman'), woman);
   assert.equal(wear('man'), man);
 });
+
+test('v0.27: an arm swept across the body turns its shoulder smoothly, and a lite hand is not a ball', () => {
+  const scene = new THREE.Scene(), f = createFigure(scene, {});
+  f.setKit({ build: 'smooth', hands: 'fist' });
+  const p = { ...pose(), pitch: 0, yaw: 0 }, S = 0.213;
+  let last = null, worst = 0;
+  // the left hand goes from down and out (the bind pose) up across the body, through straight opposite to it
+  for (let i = 0; i <= 120; i++) {
+    const a = 0.7 + (i / 120) * Math.PI * 1.25;
+    p.handL.set(S + Math.sin(a) * 0.7, 1.45 - Math.cos(a) * 0.7, 0.02);
+    f.update(p);
+    const q = f.bones[11].quaternion.clone();
+    if (last) worst = Math.max(worst, q.angleTo(last));
+    last = q;
+  }
+  assert.ok(worst < 0.15, `the shoulder jumped ${worst.toFixed(2)} rad in one step`);
+  const hand = () => f.body.children.find((c) => c.isMesh && c.geometry.attributes.position.count > 300 && c.position.distanceTo(f.joints.armL.c) < 1e-3);
+  f.setLod(1); f.update(p);
+  assert.ok(hand(), 'the lite hand is still a meshed hand');
+  assert.notEqual(hand().geometry.type, 'SphereGeometry');
+  f.setLod(0); f.dispose();
+});
