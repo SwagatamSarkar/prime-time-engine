@@ -141,8 +141,9 @@ function bodyFields(skirt = false, fig = 'any', tank = false, loose = false) {
   return { trunk, armR: arm(-1), armL: arm(1), legR: leg(-1), legL: leg(1) };
 }
 
-// the bones, in the order the rig poses them
-export const BONES = ['pelvis', 'chest', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'thighL', 'shinL'];
+// the bones, in the order the rig poses them. The two shoulder bones (v0.26) turn half as far as the upper arm does from the trunk, so the
+// round of the shoulder keeps its volume when an arm is raised or crosses the chest. They come last: a game may read the others by index.
+export const BONES = ['pelvis', 'chest', 'upperArmR', 'foreArmR', 'upperArmL', 'foreArmL', 'thighR', 'shinR', 'thighL', 'shinL', 'shoulderR', 'shoulderL'];
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
 function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
@@ -162,14 +163,16 @@ function makeBody(h, skirt, fig = 'any', tank = false, loose = false) {
     const w = new Float32Array(BONES.length);
     const s = arm.s(x, y, z);
     const isArm = da < dc && da < dl;
-    const wa = ramp(-0.035, 0.075, s) * (isArm ? 1 : clamp01(1 - (da - dc) / 0.03));
+    const wa = ramp(-0.05, 0.14, s) * (isArm ? 1 : clamp01(1 - (da - dc) / 0.03));
     const wf = ramp(BIND.upperArm - 0.05, BIND.upperArm + 0.05, s);
-    w[B['upperArm' + side]] = wa * (1 - wf); w[B['foreArm' + side]] = wa * wf;
+    // from trunk to arm by way of the half-turned shoulder bone: trunk and arm are never blended straight across
+    const full = Math.max(0, 2 * wa - 1);
+    w[B['upperArm' + side]] = full * (1 - wf); w[B['foreArm' + side]] = full * wf; w[B['shoulder' + side]] = 1 - Math.abs(2 * wa - 1);
     const low = -y;
     const wl = (1 - wa) * ramp(-0.05, 0.1, low) * ramp(0.004, 0.06, Math.abs(x));
     const ws = ramp(BIND.thigh - 0.05, BIND.thigh + 0.05, low);
     w[B['thigh' + side]] = wl * (1 - ws); w[B['shin' + side]] = wl * ws;
-    const rest = Math.max(0, 1 - wa - wl), wc = ramp(0.01, 0.24, y);
+    const rest = Math.max(0, 1 - 2 * wa - wl), wc = ramp(0.01, 0.24, y);
     w[B.chest] = rest * wc; w[B.pelvis] = rest * (1 - wc);
     const best = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = best.reduce((t, b) => t + w[b], 0) || 1;
     best.forEach((b, k) => { skinI[i * 4 + k] = b; skinW[i * 4 + k] = w[b] / sum; });

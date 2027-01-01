@@ -1,5 +1,12 @@
 # Changelog (engine)
 
+## 0.26.0: rounder shoulders on the smooth body
+- **Two shoulder bones (`shoulderR`, `shoulderL`)** turn half as far as the upper arm does from the trunk, and the trunk now blends to the arm through them over a wider span. A raised or overhead arm keeps a rounder shoulder instead of a stubbed, notched one.
+- **Changes an existing look (smooth build only):** every smooth figure picks this up. The public API and the `classic` and `athletic` builds are unchanged.
+- `figure.bones` has 12 entries; the first ten keep their order. A replay records the two new nodes like the others.
+- **Only partly fixed:** an arm drawn across the chest still shows a knob at the top of the shoulder.
+- Not verified: a real phone or GPU, or how it looks in motion.
+
 ## 0.25.0: sporting frames for men and women, each with its own face
 For golf's two tours. Opt-in: a game that does not ask for them looks as it did on 0.24.0.
 - **`setKit({ figure: 'athlete' | 'athleteMan' })`** on the smooth build: a woman's and a man's sporting frame, with a lower, smoother shoulder, closer sleeves and cleaner legs than `'woman'` and `'man'`.
