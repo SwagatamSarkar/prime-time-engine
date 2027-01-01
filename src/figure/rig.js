@@ -885,7 +885,7 @@ export function createFigure(scene, {
     const down = new THREE.Vector3(0, -1, 0);
     const binds = BONES.map((name) => {
       const s = name.endsWith('R') ? -1 : 1, m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3();
-      if (name.includes('Arm')) {
+      if (name.includes('Arm') || name.startsWith('shoulder')) {
         const d = new THREE.Vector3(...BIND.armDir(s));
         p.set(s * BIND.shoulder, BIND.shoulderY, 0); if (name.startsWith('foreArm')) p.addScaledVector(d, BIND.upperArm);
         q.setFromUnitVectors(down, d);
@@ -979,7 +979,12 @@ export function createFigure(scene, {
     };
     for (const [s, i] of [['R', 2], ['L', 4]]) {
       const j = joints['arm' + (flip ? (s === 'R' ? 'L' : 'R') : s)];
-      limb2(i, j.a, j.b, _qt, _qu); limb2(i + 1, j.b, j.c, _qu, _qf);
+      limb2(i, j.a, j.b, _qt, _qu);
+      // the shoulder bone: at the joint, half way between the trunk's turn and the upper arm's
+      const n = s === 'R' ? 10 : 11, o = sm.bones[n];
+      o.position.copy(j.a); o.quaternion.copy(_qt).slerp(_qu, 0.5).multiply(sm.binds[n].q); o.scale.set(g * h, h, g * h);
+      o.matrixWorld.compose(o.position, o.quaternion, o.scale);
+      limb2(i + 1, j.b, j.c, _qu, _qf);
     }
     for (const [s, i] of [['R', 6], ['L', 8]]) {
       const j = joints['leg' + (flip ? (s === 'R' ? 'L' : 'R') : s)];
