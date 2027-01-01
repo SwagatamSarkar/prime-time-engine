@@ -7,19 +7,21 @@ It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a 
 
 | Game | Repo | Play | Version | Engine pin | State |
 | --- | --- | --- | --- | --- | --- |
-| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | 0.36.1 | v0.23.0 | frozen: bug fixes only |
-| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | 0.30.1 | v0.25.0 | paused: bug fixes; the rest of the roadmap later |
-| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | 0.40.7 | v0.24.0 | upgrade built; a play test, then a freeze |
-| American football | [prime-time-american-football](https://github.com/SwagatamSarkar/prime-time-american-football) | [play](https://swagatamsarkar.github.io/prime-time-american-football/) | 0.7.2 | v0.25.0 | early build: learn to play one drive; no full game yet |
-| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | 9.10.1 | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
+| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | 0.36.1 | v0.23.0 | frozen: bug fixes only; a polish pass (0.37.0, engine v0.26.0) is on a local branch |
+| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | 0.30.1 | v0.25.0 | paused: bug fixes; a polish pass (0.31.0, engine v0.26.0) is on a local branch |
+| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | 0.41.0 | v0.24.0 | a polish pass (0.42.0, engine v0.26.0) is on a local branch |
+| American football | [prime-time-american-football](https://github.com/SwagatamSarkar/prime-time-american-football) | [play](https://swagatamsarkar.github.io/prime-time-american-football/) | 0.10.0 | v0.25.0 | early build: teams, stadiums and a guided drive; no full game yet |
+| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | 9.10.1 | v0.24.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code. A polish pass (9.11.0, engine v0.26.0) is on a local branch |
 
-The current release is **v0.26.0**. The table is as of Dec 31, 2026; a game's `package.json` is the source of truth.
+The current release is **v0.26.0** ([what changed](CHANGELOG.md)): rounder shoulders on the smooth body when an arm is raised. An arm drawn across the chest still shows a knob at the top of the shoulder.
+
+The table shows what is live from each game's `main`, as of Jan 1, 2027; a game's `package.json` is the source of truth.
 
 ## Using it
 Depend on a tagged release, and import by path under `src/`:
 
 ```json
-"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.25.0"
+"@prime-time/engine": "github:SwagatamSarkar/prime-time-engine#v0.26.0"
 ```
 ```js
 import { forkRng } from '@prime-time/engine/core/rng.js';
