@@ -7,11 +7,11 @@ It is plain JavaScript (ES modules) on [Three.js](https://threejs.org) 0.187 (a 
 
 | Game | Repo | Play | Version | Engine pin | State |
 | --- | --- | --- | --- | --- | --- |
-| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | 0.37.0 | v0.26.0 | frozen: bug fixes only |
-| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | 0.31.0 | v0.26.0 | paused: bug fixes; the rest of the roadmap later |
-| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | 0.42.0 | v0.26.0 | upgrade and a polish pass done; a play test, then a freeze |
-| American football | [prime-time-american-football](https://github.com/SwagatamSarkar/prime-time-american-football) | [play](https://swagatamsarkar.github.io/prime-time-american-football/) | 0.10.0 | v0.25.0 | early build: teams, stadiums and a guided drive; no full game yet |
-| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | 9.11.0 | v0.26.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
+| Tennis | [prime-time-tennis](https://github.com/SwagatamSarkar/prime-time-tennis) | [play](https://swagatamsarkar.github.io/prime-time-tennis/) | 0.38.0 | v0.27.0 | frozen: bug fixes only |
+| Golf | [prime-time-golf](https://github.com/SwagatamSarkar/prime-time-golf) | [play](https://swagatamsarkar.github.io/prime-time-golf/) | 0.32.0 | v0.27.0 | paused: bug fixes; the rest of the roadmap later |
+| Baseball | [prime-time-baseball](https://github.com/SwagatamSarkar/prime-time-baseball) | [play](https://swagatamsarkar.github.io/prime-time-baseball/) | 0.43.0 | v0.27.0 | upgrade and a polish pass done; a play test, then a freeze |
+| American football | [prime-time-american-football](https://github.com/SwagatamSarkar/prime-time-american-football) | [play](https://swagatamsarkar.github.io/prime-time-american-football/) | 0.10.2 | v0.25.0 | early build: teams, stadiums and a guided drive; no full game yet |
+| Cricket (the flagship) | [prime-time-cricket](https://github.com/SwagatamSarkar/prime-time-cricket) | [play](https://swagatamsarkar.github.io/prime-time-cricket/) | 9.12.0 | v0.27.0 | figures only (`figure/rig.js` and `figure/gait.js`); the rest is still its own copy of this code |
 
 The current release is **v0.27.0** ([what changed](CHANGELOG.md)): the shoulder no longer stubs when an arm is raised across the body, and far figures (`setLod(1)` and `(2)`) are rounder and keep their hands. An arm held straight across the chest still shows a rounded lump behind the shoulder.
 
